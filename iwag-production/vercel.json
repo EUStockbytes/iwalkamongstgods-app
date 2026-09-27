@@ -76,6 +76,14 @@
       "dest": "/api/nature-audio.js"
     },
     {
+      "src": "/api/music-catalog",
+      "dest": "/api/music-catalog.js"
+    },
+    {
+      "src": "/api/music-playback",
+      "dest": "/api/music-playback.js"
+    },
+    {
       "src": "/api/create-checkout-session-test",
       "dest": "/api/create-checkout-session-test.js"
     },

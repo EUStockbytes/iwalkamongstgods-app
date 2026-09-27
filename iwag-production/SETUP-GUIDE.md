@@ -126,10 +126,30 @@ With your actual values. Save the file.
 
 ## Adding your real content
 
-### Add real music tracks
-1. Go to **Supabase** → **Table Editor** → **tracks**
-2. Upload your MP3 to Cloudinary → copy the URL
-3. Paste the URL into the `audio_url` field for each track
+### Publish IWAG Music albums and songs
+
+Music uses a separate, private Supabase Storage catalogue. MP3 files must not be
+placed in this repository or in `/public`.
+
+1. Apply `sql/music-setup.sql` in the Supabase SQL Editor. It creates the
+   `music_albums` and `music_tracks` catalogue tables with RLS enabled and keeps
+   storage object paths server-only.
+2. With `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` available in the shell,
+   run `npm run setup:music-storage`. This creates or updates the private
+   `iwag-music-private` audio bucket and public `iwag-music-artwork` bucket
+   through the Storage API.
+3. Upload Album 1 MP3s directly to that bucket using paths such as
+   `albums/album-01-still-i-rise/01-still-i-rise.mp3`.
+4. Upload the unchanged published cover to
+   `iwag-music-artwork/albums/album-01-still-i-rise/still-i-rise-cover.png`.
+5. Set `published = true` only when an album or song is ready. Set one song's
+   `access_level` to `free`; premium songs use `premium`. The supplied seed makes
+   **Still I Rise** free and Tracks 2–10 premium.
+
+The app returns catalogue display fields from `/api/music-catalog`. Playback is
+authorised by `/api/music-playback`, which re-reads the server-side access level,
+reuses the Nature Sounds Stripe/owner entitlement verifier, and returns a
+short-lived Supabase Storage URL. Full MP3 bytes stream from Supabase, not Vercel.
 
 ### Add real videos
 1. Upload video to Cloudinary or YouTube (unlisted)

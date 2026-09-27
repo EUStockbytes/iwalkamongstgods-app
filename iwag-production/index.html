@@ -179,36 +179,54 @@ section{position:relative;z-index:1;}
 .med-saved{font-family:'Cinzel',serif;font-size:10px;letter-spacing:2px;color:var(--green);text-transform:uppercase;margin-top:16px;min-height:20px;}
 
 /* ── MUSIC ── */
-#music{background:var(--cosmic);padding:110px 0;}
-.music-layout{display:grid;grid-template-columns:1fr 1fr;gap:40px;max-width:1000px;margin:0 auto;padding:0 40px;}
-.now-playing-panel{background:var(--card);border:1px solid rgba(201,168,76,.15);padding:44px 40px;text-align:center;}
-.vinyl-wrap{position:relative;width:160px;height:160px;margin:0 auto 32px;}
-.vinyl{width:160px;height:160px;border-radius:50%;background:conic-gradient(from 0deg,#111,#1e1e1e 45deg,#111 90deg,#1a1a1a 135deg,#0d0d0d 180deg,#1e1e1e 225deg,#111 270deg,#1a1a1a 315deg,#111);display:flex;align-items:center;justify-content:center;box-shadow:0 0 50px rgba(0,0,0,.7),0 0 25px rgba(201,168,76,.12);}
-.vinyl.spin{animation:vspin 5s linear infinite;}
-@keyframes vspin{to{transform:rotate(360deg)}}
-.vinyl-center{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle,var(--gold-light),var(--gold-dim));position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);box-shadow:0 0 12px rgba(201,168,76,.4);}
-.vinyl-label{font-family:'Cinzel',serif;font-size:15px;color:var(--text);letter-spacing:2px;margin-bottom:6px;}
-.vinyl-sub{font-style:italic;color:var(--gold);font-size:14px;margin-bottom:28px;}
-.mbar-wrap{background:rgba(201,168,76,.08);height:3px;border-radius:2px;margin-bottom:10px;overflow:hidden;}
-.mbar-fill{height:100%;background:linear-gradient(to right,var(--gold-dim),var(--gold));border-radius:2px;transition:width .8s linear;}
-.mtimes{display:flex;justify-content:space-between;font-family:'Cinzel',serif;font-size:9px;color:var(--text-muted);margin-bottom:28px;}
+#music{background:radial-gradient(circle at 15% 15%,rgba(201,168,76,.11),transparent 30%),radial-gradient(circle at 82% 68%,rgba(63,86,124,.13),transparent 35%),var(--cosmic);padding:112px 0;overflow:hidden;}
+.music-shell{max-width:1120px;margin:0 auto;padding:0 40px;}
+.music-intro{text-align:center;max-width:720px;margin:0 auto 44px;}
+.music-intro .s-desc{margin-bottom:0;}
+.album-tabs{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:26px;}
+.album-tab{background:rgba(255,255,255,.025);border:1px solid rgba(201,168,76,.18);color:var(--text-dim);padding:10px 18px;font-family:'Cinzel',serif;font-size:9px;letter-spacing:2px;text-transform:uppercase;cursor:pointer;}
+.album-tab.on{background:rgba(201,168,76,.12);border-color:var(--gold);color:var(--gold);}
+.music-layout{display:grid;grid-template-columns:minmax(300px,.85fr) minmax(380px,1.15fr);gap:28px;}
+.now-playing-panel,.tracklist-panel{background:linear-gradient(145deg,rgba(16,24,34,.96),rgba(5,11,18,.95));border:1px solid rgba(201,168,76,.17);box-shadow:0 30px 75px rgba(0,0,0,.28);}
+.now-playing-panel{padding:34px;text-align:center;position:sticky;top:84px;align-self:start;}
+.album-art{width:min(280px,100%);aspect-ratio:1;margin:0 auto 28px;position:relative;overflow:hidden;border:1px solid rgba(201,168,76,.22);background:radial-gradient(circle at 35% 28%,rgba(244,221,143,.38),transparent 17%),radial-gradient(circle at 50% 50%,rgba(201,168,76,.13),transparent 54%),linear-gradient(145deg,#182536,#070b11 64%,#151006);box-shadow:0 24px 65px rgba(0,0,0,.38);}
+.album-art::before{content:'IWAG';position:absolute;inset:0;display:grid;place-items:center;font-family:'Cinzel Decorative',serif;font-size:clamp(24px,5vw,46px);letter-spacing:8px;color:rgba(239,218,151,.82);text-shadow:0 0 36px rgba(201,168,76,.35);}
+.album-art.has-art::before{display:none;}
+.album-art img{width:100%;height:100%;object-fit:cover;display:none;}
+.album-art.has-art img{display:block;}
+.album-kicker{font-family:'Cinzel',serif;font-size:9px;letter-spacing:4px;text-transform:uppercase;color:var(--gold);margin-bottom:10px;}
+.album-title{font-family:'Cinzel Decorative',serif;font-size:clamp(20px,2.5vw,30px);color:var(--text);margin-bottom:8px;}
+.album-subtitle{font-style:italic;color:var(--text-dim);font-size:16px;line-height:1.5;margin-bottom:24px;}
+.vinyl-label{font-family:'Cinzel',serif;font-size:14px;color:var(--text);letter-spacing:1.5px;margin-bottom:5px;}
+.vinyl-sub{font-style:italic;color:var(--gold);font-size:13px;margin-bottom:20px;min-height:20px;}
+.music-seek{width:100%;height:4px;margin:0 0 8px;accent-color:var(--gold);cursor:pointer;}
+.mtimes{display:flex;justify-content:space-between;font-family:'Cinzel',serif;font-size:9px;color:var(--text-muted);margin-bottom:22px;}
 .mcontrols{display:flex;align-items:center;justify-content:center;gap:24px;}
-.mcbtn{background:none;border:none;color:var(--text-dim);font-size:20px;cursor:pointer;transition:transform .28s ease,box-shadow .28s ease;}
-.mcbtn:hover{color:var(--gold);}
-.mplaybtn{width:58px;height:58px;border-radius:50%;background:linear-gradient(135deg,var(--gold-dim),var(--gold));border:none;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .28s ease,box-shadow .28s ease;box-shadow:0 0 25px rgba(201,168,76,.3);}
-.mplaybtn:hover{box-shadow:0 0 45px rgba(201,168,76,.55);}
-.tracklist-panel{background:var(--card);border:1px solid rgba(201,168,76,.15);}
-.tracklist-head{padding:20px 24px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'Cinzel',serif;font-size:11px;letter-spacing:3px;color:var(--gold);text-transform:uppercase;}
+.mcbtn{background:none;border:none;color:var(--text-dim);font-size:20px;cursor:pointer;transition:color .25s,transform .25s;}
+.mcbtn:hover{color:var(--gold);transform:translateY(-1px);}
+.mplaybtn{width:62px;height:62px;border-radius:50%;background:linear-gradient(135deg,var(--gold-dim),var(--gold));color:var(--deep);border:none;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 0 28px rgba(201,168,76,.28);}
+.mplaybtn:disabled{opacity:.55;cursor:wait;}
+.mplaybtn:hover:not(:disabled){box-shadow:0 0 46px rgba(201,168,76,.48);}
+.music-status{min-height:20px;margin-top:18px;color:var(--text-dim);font-size:13px;font-style:italic;}
+.tracklist-panel{overflow:hidden;}
+.tracklist-head{padding:22px 24px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;color:var(--gold);text-transform:uppercase;display:flex;justify-content:space-between;gap:12px;}
+.tracklist-count{color:var(--text-muted);letter-spacing:1px;white-space:nowrap;}
 .tracklist{list-style:none;}
-.ttrack{display:flex;align-items:center;gap:16px;padding:14px 24px;border-bottom:1px solid rgba(255,255,255,.04);cursor:pointer;transition:transform .28s ease,box-shadow .28s ease;border-left:2px solid transparent;}
-.ttrack:hover,.ttrack.on{background:rgba(201,168,76,.06);border-left-color:var(--gold);}
-.ttrack-num{font-family:'Cinzel',serif;font-size:10px;color:var(--text-muted);width:20px;text-align:center;}
+.ttrack{width:100%;display:flex;align-items:center;gap:14px;padding:17px 22px;border:0;border-bottom:1px solid rgba(255,255,255,.045);border-left:2px solid transparent;background:transparent;color:inherit;text-align:left;cursor:pointer;transition:background .22s,border-color .22s;}
+.ttrack:hover,.ttrack.on{background:rgba(201,168,76,.065);border-left-color:var(--gold);}
+.ttrack.locked{opacity:.82;}
+.ttrack-num{font-family:'Cinzel',serif;font-size:10px;color:var(--text-muted);width:22px;text-align:center;}
 .ttrack.on .ttrack-num{color:var(--gold);}
 .ttrack-info{flex:1;min-width:0;}
-.ttrack-name{font-family:'Cinzel',serif;font-size:12px;color:var(--text);letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ttrack-name{font-family:'Cinzel',serif;font-size:12px;color:var(--text);letter-spacing:.45px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .ttrack.on .ttrack-name{color:var(--gold);}
-.ttrack-sub{font-size:11px;color:var(--text-dim);font-style:italic;margin-top:2px;}
-.ttrack-dur{font-family:'Cinzel',serif;font-size:10px;color:var(--text-muted);}
+.ttrack-sub{font-size:11px;color:var(--text-dim);font-style:italic;margin-top:4px;}
+.ttrack-dur{font-family:'Cinzel',serif;font-size:9px;color:var(--text-muted);}
+.track-access{min-width:58px;text-align:center;border:1px solid rgba(201,168,76,.18);border-radius:999px;padding:5px 7px;font-family:'Cinzel',serif;font-size:7px;letter-spacing:1px;color:var(--gold);text-transform:uppercase;}
+.track-access.locked{color:var(--text-dim);border-color:rgba(255,255,255,.1);}
+.music-empty{padding:54px 28px;text-align:center;color:var(--text-dim);font-style:italic;line-height:1.7;}
+.music-member-note{padding:22px 24px;color:var(--text-dim);font-size:13px;line-height:1.6;border-top:1px solid rgba(201,168,76,.09);}
+.music-member-note button{background:none;border:0;color:var(--gold);font:inherit;text-decoration:underline;cursor:pointer;}
 
 /* ── JOURNAL ── */
 #journal{background:var(--void);padding:110px 0;}
@@ -317,8 +335,8 @@ label.aff-sub{display:block;font-family:'Cinzel',serif;font-style:normal;font-si
 .aff-day.locked{opacity:.45;}
 @media(max-width:700px){#affirmations{padding:92px 0 98px;}.aff-list{grid-template-columns:1fr 1fr;}.aff-box{padding:34px 20px;border-radius:12px;}}
 
-@media(max-width:900px){nav{padding:14px 24px;}.nav-links{display:none;}.nav-links.open{display:flex;position:absolute;top:58px;left:0;right:0;flex-direction:column;gap:18px;padding:24px;background:rgba(2,4,8,.98);border-top:1px solid rgba(201,168,76,.22);border-bottom:1px solid rgba(201,168,76,.22);}.nav-toggle{display:block;}.music-layout{grid-template-columns:1fr;}.footer-top{grid-template-columns:1fr 1fr;}.ai-fields{grid-template-columns:1fr;}}
-@media(max-width:600px){.container,.ai-wrap,.med-center,.journal-wrap{padding:0 24px;}.pricing-grid{padding:0 24px;}.music-layout{padding:0 24px;}.hero{padding:96px 22px 72px;}.hero-btns{gap:14px;}.btn{width:100%;max-width:320px;text-align:center;padding:15px 28px;}.ai-box{padding:38px 24px;}.journal-card{padding:34px 24px;}.now-playing-panel,.tracklist-panel{padding:36px 24px;}.pplan{padding:40px 28px;}.sacred-info-card{padding:38px 24px;}.footer-top{grid-template-columns:1fr;}.hero-orbit{width:280px;height:280px;}.dash-bar{padding:16px 20px;}}
+@media(max-width:900px){nav{padding:14px 24px;}.nav-links{display:none;}.nav-links.open{display:flex;position:absolute;top:58px;left:0;right:0;flex-direction:column;gap:18px;padding:24px;background:rgba(2,4,8,.98);border-top:1px solid rgba(201,168,76,.22);border-bottom:1px solid rgba(201,168,76,.22);}.nav-toggle{display:block;}.music-layout{grid-template-columns:1fr;}.now-playing-panel{position:relative;top:auto;}.footer-top{grid-template-columns:1fr 1fr;}.ai-fields{grid-template-columns:1fr;}}
+@media(max-width:600px){.container,.ai-wrap,.med-center,.journal-wrap{padding:0 24px;}.pricing-grid{padding:0 24px;}.music-shell{padding:0 20px;}.music-layout{padding:0;}.now-playing-panel{padding:28px 22px;}.ttrack{padding:15px 14px;gap:10px;}.track-access{min-width:50px;}.hero{padding:96px 22px 72px;}.hero-btns{gap:14px;}.btn{width:100%;max-width:320px;text-align:center;padding:15px 28px;}.ai-box{padding:38px 24px;}.journal-card{padding:34px 24px;}.pplan{padding:40px 28px;}.sacred-info-card{padding:38px 24px;}.footer-top{grid-template-columns:1fr;}.hero-orbit{width:280px;height:280px;}.dash-bar{padding:16px 20px;}}
 
 .oracle-card {
   text-align: center;
@@ -554,7 +572,7 @@ window.SUPABASE_ANON_KEY = "sb_publishable_Gq8E1qiQoHzaT8h86lX0ow_j9vAb1pN";
   <ul class="nav-links">
     <li><a onclick="scroll2('oracle')">Divine Oracle</a></li>
     <li><a onclick="scroll2('meditation')">Meditate</a></li>
-    <li><a onclick="scroll2('music')">Healing Music</a></li>
+    <li><a onclick="scroll2('music')">Music</a></li>
     <li><a onclick="scroll2('nature')">Nature</a></li>
     <li><a onclick="scroll2('affirmations')">Daily Affirmations</a></li>
     <li><a onclick="scroll2('journal')">Journal</a></li>
@@ -716,24 +734,37 @@ window.SUPABASE_ANON_KEY = "sb_publishable_Gq8E1qiQoHzaT8h86lX0ow_j9vAb1pN";
 
 <!-- MUSIC -->
 <section id="music">
-  <h2 class="s-title">Healing Music Library</h2>
-  <p class="s-desc">Throughout history, music has accompanied prayer, healing, celebration, reflection, and moments of profound stillness.<br><br>Within this library you will discover guided meditations, healing frequencies, breathwork journeys, sacred soundscapes, and calming music created to support every stage of your spiritual journey.<br><br>Whether you have five minutes or an hour, allow the music to become your companion as you slow down, breathe deeply, and reconnect with the quiet wisdom within.<br><br>Choose a track, press play, and simply listen.</p>
-  <div class="music-layout">
-    <div class="now-playing-panel">
-      <div class="vinyl-wrap"><div class="vinyl" id="vinyl"><div class="vinyl-center"></div></div></div>
-      <div class="vinyl-label" id="mTrackName">Stillness Within</div>
-      <div class="vinyl-sub" id="mTrackType">Guided Meditations — Deep Calm</div>
-      <div class="mbar-wrap"><div class="mbar-fill" id="mBarFill" style="width:0%"></div></div>
-      <div class="mtimes"><span id="mCurTime">0:00</span><span id="mTotalTime">6:48</span></div>
-      <div class="mcontrols">
-        <button class="mcbtn" onclick="mPrev()" aria-label="Previous track">⏮</button>
-        <button class="mplaybtn" id="mPlayBtn" onclick="mTogglePlay()" aria-label="Play or pause music">▶</button>
-        <button class="mcbtn" onclick="mNext()" aria-label="Next track">⏭</button>
-      </div>
+  <div class="music-shell">
+    <div class="music-intro">
+      <p class="s-tag">✦ IWAG Music ✦</p>
+      <div class="gold-line"></div>
+      <h2 class="s-title">Songs for the Journey</h2>
+      <p class="s-desc">Music for hope, strength, reflection and renewal.</p>
     </div>
-    <div class="tracklist-panel">
-      <div class="tracklist-head">✦ &nbsp; Sacred Soundscapes</div>
-      <ul class="tracklist" id="mTrackList"></ul>
+    <div class="album-tabs" id="musicAlbumTabs" aria-label="Music albums"></div>
+    <div class="music-layout">
+      <div class="now-playing-panel">
+        <div class="album-art" id="musicAlbumArt"><img id="musicAlbumImage" alt=""></div>
+        <div class="album-kicker" id="musicAlbumKicker">Album 1</div>
+        <div class="album-title" id="musicAlbumTitle">IWAG Music</div>
+        <div class="album-subtitle" id="musicAlbumSubtitle">Hope · Strength · Reflection · Renewal</div>
+        <div class="vinyl-label" id="mTrackName">Loading the music catalogue…</div>
+        <div class="vinyl-sub" id="mTrackType">Please wait</div>
+        <input class="music-seek" id="mSeek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Track position" oninput="musicSeek(this.value)">
+        <div class="mtimes"><span id="mCurTime">0:00</span><span id="mTotalTime">—</span></div>
+        <div class="mcontrols">
+          <button class="mcbtn" onclick="mPrev()" aria-label="Previous track">⏮</button>
+          <button class="mplaybtn" id="mPlayBtn" onclick="mTogglePlay()" aria-label="Play or pause music">▶</button>
+          <button class="mcbtn" onclick="mNext()" aria-label="Next track">⏭</button>
+        </div>
+        <p class="music-status" id="musicStatus" aria-live="polite"></p>
+      </div>
+      <div class="tracklist-panel">
+        <div class="tracklist-head"><span>Track list</span><span class="tracklist-count" id="musicTrackCount"></span></div>
+        <div class="music-empty" id="musicEmpty">Loading Album 1…</div>
+        <ul class="tracklist" id="mTrackList"></ul>
+        <p class="music-member-note"><span id="musicMemberNoteText">One song is free for everyone. Other released songs are included with Divine and Annual membership.</span> <button type="button" onclick="scroll2('pricing')">View memberships</button></p>
+      </div>
     </div>
   </div>
 </section>
@@ -1096,7 +1127,7 @@ window.SUPABASE_ANON_KEY = "sb_publishable_Gq8E1qiQoHzaT8h86lX0ow_j9vAb1pN";
         <ul class="footer-links">
           <li><a onclick="scroll2('oracle')">Divine Oracle</a></li>
           <li><a onclick="scroll2('meditation')">Meditation</a></li>
-          <li><a onclick="scroll2('music')">Healing Music</a></li>
+          <li><a onclick="scroll2('music')">Music</a></li>
           <li><a onclick="scroll2('nature')">Nature Soundscapes</a></li>
           <li><a onclick="scroll2('affirmations')">Daily Affirmations</a></li>
           <li><a onclick="scroll2('journal')">Soul Journal</a></li>
@@ -1726,23 +1757,12 @@ updTimer();
 // ═══════════════════════════════════════════
 // MUSIC PLAYER
 // ═══════════════════════════════════════════
-const tracks = [
-  {n:'Stillness Within',t:'Guided Meditations — Deep Calm',d:'1:42',plan:'free',src:'/Content/music-meditations/deep-calm/deep-calm-01.mp3'},
-  {n:'Clear Mind Invocation I',t:'Guided Meditations — Focus & Clarity',d:'1:42',plan:'free',src:'/Content/music-meditations/focus-clarity/focus-clarity-01.mp3'},
-  {n:'Clear Mind Invocation II',t:'Guided Meditations — Focus & Clarity',d:'1:42',plan:'free',src:'/Content/music-meditations/focus-clarity/focus-clarity-02.mp3'},
-  {n:'Dawn Alignment',t:'Guided Meditations — Morning Energy',d:'1:42',plan:'divine',src:'/Content/music-meditations/morning-alignment/morning-alignment-01.mp3'},
-  {n:'Restful Descent I',t:'Guided Meditations — Deep Sleep',d:'1:42',plan:'divine',src:'/Content/music-meditations/sleep-restoration/sleep-restoration-01.mp3'},
-  {n:'Restful Descent II',t:'Guided Meditations — Deep Sleep',d:'1:42',plan:'divine',src:'/Content/music-meditations/sleep-restoration/sleep-restoration-02.mp3'},
-  {n:'Release & Restore',t:'Guided Meditations — Stress Relief',d:'1:42',plan:'divine',src:'/Content/music-meditations/stress-release/stress-release-01.mp3'},
-  {n:'432Hz Heart Coherence',t:'Healing Frequencies — 432Hz',d:'1:42',plan:'divine',src:'/Content/healing-frequencies/432hz/432hz-01.mp3'},
-  {n:'528Hz Renewal Frequency',t:'Healing Frequencies — 528Hz',d:'1:42',plan:'annual',src:'/Content/healing-frequencies/528hz/528hz-01.mp3'},
-  {n:'639Hz Harmony Field',t:'Healing Frequencies — 639Hz',d:'1:42',plan:'annual',src:'/Content/healing-frequencies/639hz/639hz-01.mp3'},
-  {n:'Box Breath Sanctuary',t:'Breathwork — Calm Rhythm',d:'1:42',plan:'free',src:'/Content/breathwork/box-breathing/box-breathing-01.mp3'},
-  {n:'Deep Breath Grounding',t:'Breathwork — Slow Breathing',d:'1:42',plan:'divine',src:'/Content/breathwork/deep-breath/deep-breath-01.mp3'},
-  {n:'Energy Reset Ritual',t:'Breathwork — Energy Reset',d:'1:42',plan:'annual',src:'/Content/breathwork/energy-reset/energy-reset-01.mp3'}
-];
-
-let mCur = 0, mPlaying = false, mPInt = null, mPv = 0;
+let musicAlbums = [];
+let musicAlbumIndex = 0;
+let tracks = [];
+let mCur = 0;
+let mPlaying = false;
+let mLoadedTrackId = null;
 let mAudio = new Audio();
 
 let affAudio = new Audio();
@@ -1890,15 +1910,6 @@ window.addEventListener('load', affInit);
 
 
 
-function canPlay(track) {
-  if (track.plan === 'free') return true;
-  if (track.plan === 'divine' && (currentProfile?.plan === 'divine' || currentProfile?.plan === 'annual')) return true;
-  if (track.plan === 'annual' && currentProfile?.plan === 'annual') return true;
-  return false;
-}
-
-
-
 let natureAudio = new Audio();
 let natureTimer = null;
 let natureRemaining = 0;
@@ -1990,6 +2001,8 @@ function updateNatureAccessUI() {
   // A routine entitlement refresh is not a revocation. Existing signed media
   // sessions must continue while checking; stop only on a confirmed denial.
   if (natureAccessState !== 'entitled' && natureAccessState !== 'checking') stopPremiumNaturePlayback();
+  if (natureAccessState !== 'entitled' && natureAccessState !== 'checking') stopPremiumMusicPlayback();
+  mRenderList();
 }
 
 function handleLockedNatureTrack() {
@@ -2242,121 +2255,294 @@ async function playNatureSession(name, subtitle, src, btn) {
   startNatureTimer(name, status, btn);
 }
 
-function mRenderList() {
-  document.getElementById('mTrackList').innerHTML = tracks.map((t,i) => `
-    <li class="ttrack ${i===mCur?'on':''}" onclick="mSelect(${i})">
-      <span class="ttrack-num">${String(i+1).padStart(2,'0')}</span>
-      <div class="ttrack-info">
-        <div class="ttrack-name">${t.n}</div>
-        <div class="ttrack-sub">${t.t}</div>
-      </div>
-      <span class="ttrack-dur">${t.d}</span>
-      <span style="font-size:11px">${canPlay(t)?'':'🔒'}</span>
-    </li>`).join('');
+function formatMusicTime(seconds) {
+  const safe = Number.isFinite(Number(seconds)) ? Math.max(0, Math.floor(Number(seconds))) : 0;
+  return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
+}
+
+function musicCanPlay(track) {
+  return track?.access_level === 'free' || natureAccessState === 'entitled';
+}
+
+function musicStatus(message = '') {
+  const status = document.getElementById('musicStatus');
+  if (status) status.textContent = message;
+}
+
+function stopPremiumMusicPlayback() {
+  if (tracks[mCur]?.access_level !== 'premium') return;
+  mAudio.pause();
+  mAudio.removeAttribute('src');
+  mAudio.load();
+  mLoadedTrackId = null;
+  mSetPlayingUI(false);
+  musicStatus('Member access is required to continue this song.');
 }
 
 function mSetPlayingUI(isPlaying) {
-  const v = document.getElementById('vinyl');
-  const playBtn = document.getElementById('mPlayBtn');
-
   mPlaying = isPlaying;
+  const playBtn = document.getElementById('mPlayBtn');
   if (playBtn) playBtn.textContent = isPlaying ? '⏸' : '▶';
-  if (v) v.classList.toggle('spin', isPlaying);
 }
 
-function mLoadTrack(i) {
-  mCur = i;
-  mPv = 0;
-  mAudio.pause();
-  mAudio.src = tracks[mCur].src;
-  mAudio.currentTime = 0;
+function mRenderList() {
+  const list = document.getElementById('mTrackList');
+  const empty = document.getElementById('musicEmpty');
+  const count = document.getElementById('musicTrackCount');
+  if (!list || !empty || !count) return;
+  list.replaceChildren();
+  count.textContent = tracks.length ? `${tracks.length} ${tracks.length === 1 ? 'song' : 'songs'}` : '';
+  empty.style.display = tracks.length ? 'none' : 'block';
+  if (!tracks.length) empty.textContent = 'This album is coming soon.';
 
-  document.getElementById('mTrackName').textContent = tracks[i].n;
-  document.getElementById('mTrackType').textContent = tracks[i].t;
-  document.getElementById('mTotalTime').textContent = tracks[i].d;
-  document.getElementById('mBarFill').style.width = '0%';
+  tracks.forEach((track, index) => {
+    const unlocked = musicCanPlay(track);
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `ttrack${index === mCur ? ' on' : ''}${unlocked ? '' : ' locked'}`;
+    button.setAttribute('aria-label', `${unlocked ? 'Play' : 'Locked'} ${track.title}`);
+    button.addEventListener('click', () => mSelect(index));
+
+    const number = document.createElement('span');
+    number.className = 'ttrack-num';
+    number.textContent = String(track.track_number || index + 1).padStart(2, '0');
+    const info = document.createElement('span');
+    info.className = 'ttrack-info';
+    const name = document.createElement('span');
+    name.className = 'ttrack-name';
+    name.textContent = track.title;
+    const sub = document.createElement('span');
+    sub.className = 'ttrack-sub';
+    sub.textContent = track.description || (track.access_level === 'free' ? 'Free for everyone' : 'IWAG member song');
+    info.append(name, sub);
+    const duration = document.createElement('span');
+    duration.className = 'ttrack-dur';
+    duration.textContent = track.duration_seconds ? formatMusicTime(track.duration_seconds) : '—';
+    const access = document.createElement('span');
+    access.className = `track-access${unlocked ? '' : ' locked'}`;
+    access.textContent = track.access_level === 'free' ? 'Free' : (unlocked ? 'Member' : '🔒 Member');
+    button.append(number, info, duration, access);
+    item.appendChild(button);
+    list.appendChild(item);
+  });
+}
+
+function renderMusicAlbum() {
+  const album = musicAlbums[musicAlbumIndex];
+  tracks = album?.tracks || [];
+  mCur = 0;
+  mLoadedTrackId = null;
+  mAudio.pause();
+  mAudio.removeAttribute('src');
+  mAudio.load();
+  mSetPlayingUI(false);
+
+  document.getElementById('musicAlbumKicker').textContent = album ? `Album ${musicAlbumIndex + 1}` : 'IWAG Music';
+  document.getElementById('musicAlbumTitle').textContent = album?.title || 'Songs for the Journey';
+  document.getElementById('musicAlbumSubtitle').textContent = album?.subtitle || album?.description || 'Music for hope, strength, reflection and renewal.';
+
+  const art = document.getElementById('musicAlbumArt');
+  const image = document.getElementById('musicAlbumImage');
+  art.classList.remove('has-art');
+  image.removeAttribute('src');
+  image.alt = album ? `${album.title} album artwork` : '';
+  if (album?.artwork_url) {
+    image.onload = () => art.classList.add('has-art');
+    image.onerror = () => art.classList.remove('has-art');
+    image.src = album.artwork_url;
+  }
+
+  const selected = tracks[0];
+  const freeTitles = tracks.filter(track => track.access_level === 'free').map(track => `“${track.title}”`);
+  document.getElementById('musicMemberNoteText').textContent = freeTitles.length
+    ? `${freeTitles.join(', ')} ${freeTitles.length === 1 ? 'is' : 'are'} free for everyone. Other released songs are included with Divine and Annual membership.`
+    : 'Released songs are included with Divine and Annual membership.';
+  document.getElementById('mTrackName').textContent = selected?.title || (album?.coming_soon ? 'Coming soon' : 'No released songs yet');
+  document.getElementById('mTrackType').textContent = selected
+    ? (selected.access_level === 'free' ? 'Free song' : 'Member song')
+    : 'More music is on the way';
+  document.getElementById('mSeek').value = 0;
   document.getElementById('mCurTime').textContent = '0:00';
+  document.getElementById('mTotalTime').textContent = selected?.duration_seconds ? formatMusicTime(selected.duration_seconds) : '—';
+  musicStatus('');
+  mRenderList();
+
+  document.querySelectorAll('.album-tab').forEach((tab, index) => tab.classList.toggle('on', index === musicAlbumIndex));
+}
+
+function selectMusicAlbum(index) {
+  if (!musicAlbums[index] || index === musicAlbumIndex) return;
+  musicAlbumIndex = index;
+  renderMusicAlbum();
+}
+
+function renderMusicAlbumTabs() {
+  const tabs = document.getElementById('musicAlbumTabs');
+  tabs.replaceChildren();
+  musicAlbums.forEach((album, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `album-tab${index === musicAlbumIndex ? ' on' : ''}`;
+    button.textContent = album.coming_soon ? `${album.title} · Coming soon` : album.title;
+    button.addEventListener('click', () => selectMusicAlbum(index));
+    tabs.appendChild(button);
+  });
+}
+
+async function loadMusicCatalog() {
+  try {
+    const response = await fetch('/api/music-catalog', { cache: 'no-store' });
+    const result = await response.json();
+    if (!response.ok || !Array.isArray(result.albums)) throw new Error(result.error || 'Catalogue unavailable');
+    musicAlbums = result.albums;
+    musicAlbumIndex = 0;
+    renderMusicAlbumTabs();
+    renderMusicAlbum();
+  } catch (error) {
+    console.error('Music catalogue failed:', error);
+    document.getElementById('musicEmpty').textContent = 'The Music catalogue is temporarily unavailable. Please try again shortly.';
+    document.getElementById('mTrackName').textContent = 'Music unavailable';
+    document.getElementById('mTrackType').textContent = 'Please try again shortly';
+    musicStatus('The catalogue could not be loaded.');
+  }
+}
+
+function mLoadTrack(index) {
+  const track = tracks[index];
+  if (!track) return;
+  mCur = index;
+  mLoadedTrackId = null;
+  mAudio.pause();
+  mAudio.removeAttribute('src');
+  mAudio.load();
+  mSetPlayingUI(false);
+  document.getElementById('mTrackName').textContent = track.title;
+  document.getElementById('mTrackType').textContent = track.access_level === 'free' ? 'Free song' : 'Member song';
+  document.getElementById('mTotalTime').textContent = track.duration_seconds ? formatMusicTime(track.duration_seconds) : '—';
+  document.getElementById('mSeek').value = 0;
+  document.getElementById('mCurTime').textContent = '0:00';
+  musicStatus('');
   mRenderList();
 }
 
-function mPlayCurrent() {
-  stopAllAudioExcept('music');
-  if (!canPlay(tracks[mCur])) {
-    showToast('🔒 Unlock with Divine Membership');
+function handleLockedMusicTrack() {
+  if (!currentUser) {
+    showToast('Please sign in to play member songs ✦');
+    window.location.href = '/login.html';
     return;
   }
-
-  affAudio.pause();
-  affPlaying = false;
-  const affBtn = document.getElementById('affPlayBtn');
-  if (affBtn) affBtn.textContent = '▶';
-
-  mAudio.play()
-    .then(() => mSetPlayingUI(true))
-    .catch(() => {
-      mSetPlayingUI(false);
-      showToast('Tap again to play ✦');
-    });
+  showToast('Choose Divine or Annual membership to unlock this song ✦', 5000);
+  scroll2('pricing');
 }
 
-function mSelect(i, autoPlay = true) {
-  if (!canPlay(tracks[i])) {
-    showToast('🔒 Unlock with Divine Membership');
-    scroll2('pricing');
+async function requestMusicPlaybackUrl(track) {
+  const headers = { 'Content-Type': 'application/json' };
+  const { data: { session } } = await sb.auth.getSession();
+  if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+  const response = await fetch('/api/music-playback', {
+    method: 'POST',
+    headers,
+    cache: 'no-store',
+    body: JSON.stringify({ trackId: track.id })
+  });
+  const result = await response.json();
+  if (!response.ok || !result.playbackUrl) {
+    const error = new Error(result.error || 'Playback unavailable');
+    error.status = response.status;
+    throw error;
+  }
+  return result.playbackUrl;
+}
+
+async function mPlayCurrent() {
+  const track = tracks[mCur];
+  if (!track) return;
+  stopAllAudioExcept('music');
+  if (!musicCanPlay(track)) {
+    handleLockedMusicTrack();
     return;
   }
 
-  mLoadTrack(i);
-
-  if (autoPlay) {
-    mPlayCurrent();
-  } else {
+  const playButton = document.getElementById('mPlayBtn');
+  playButton.disabled = true;
+  musicStatus(mLoadedTrackId === track.id ? 'Resuming…' : 'Preparing secure playback…');
+  try {
+    if (mLoadedTrackId !== track.id) {
+      mAudio.src = await requestMusicPlaybackUrl(track);
+      mLoadedTrackId = track.id;
+    }
+    await mAudio.play();
+    mSetPlayingUI(true);
+    musicStatus(track.access_level === 'free' ? 'Playing free song' : 'Playing with verified member access');
+  } catch (error) {
+    console.error('Music playback failed:', error);
+    mLoadedTrackId = null;
     mSetPlayingUI(false);
+    if (error.status === 401 || error.status === 403) handleLockedMusicTrack();
+    else musicStatus('Playback could not start. Please try again.');
+  } finally {
+    playButton.disabled = false;
   }
+}
+
+function mSelect(index, autoPlay = true) {
+  const track = tracks[index];
+  if (!track) return;
+  if (!musicCanPlay(track)) {
+    handleLockedMusicTrack();
+    return;
+  }
+  if (index !== mCur || mLoadedTrackId !== track.id) mLoadTrack(index);
+  if (autoPlay) mPlayCurrent();
 }
 
 function updateMusicProgress() {
-  if (!mAudio.duration) return;
-  mPv = (mAudio.currentTime / mAudio.duration) * 100;
-  document.getElementById('mBarFill').style.width = mPv + '%';
-  const cur = Math.floor(mAudio.currentTime);
-  document.getElementById('mCurTime').textContent = `${Math.floor(cur/60)}:${String(cur%60).padStart(2,'0')}`;
+  if (!Number.isFinite(mAudio.duration) || mAudio.duration <= 0) return;
+  document.getElementById('mSeek').value = (mAudio.currentTime / mAudio.duration) * 100;
+  document.getElementById('mCurTime').textContent = formatMusicTime(mAudio.currentTime);
+  document.getElementById('mTotalTime').textContent = formatMusicTime(mAudio.duration);
+}
+
+function musicSeek(value) {
+  if (!Number.isFinite(mAudio.duration) || mAudio.duration <= 0) return;
+  mAudio.currentTime = (Number(value) / 100) * mAudio.duration;
 }
 
 mAudio.addEventListener('timeupdate', updateMusicProgress);
 mAudio.addEventListener('ended', () => {
-  mPlaying = false;
-  document.getElementById('mPlayBtn').textContent = '▶';
-  document.getElementById('vinyl').classList.remove('spin');
+  mSetPlayingUI(false);
   mNext();
+});
+mAudio.addEventListener('error', () => {
+  if (!mLoadedTrackId) return;
+  mLoadedTrackId = null;
+  mSetPlayingUI(false);
+  musicStatus('Playback access expired or the audio is unavailable. Please try again.');
 });
 
 function mTogglePlay() {
-  if (!canPlay(tracks[mCur])) {
-    showToast('🔒 Unlock with Divine Membership');
-    return;
-  }
-
+  if (!tracks[mCur]) return;
   if (mPlaying) {
     mAudio.pause();
     mSetPlayingUI(false);
+    musicStatus('Paused');
   } else {
-    if (!mAudio.src || !mAudio.src.includes(tracks[mCur].src)) {
-      mLoadTrack(mCur);
-    }
     mPlayCurrent();
   }
 }
 
 function mNext() {
+  if (!tracks.length) return;
   mSelect((mCur + 1) % tracks.length, true);
 }
 
 function mPrev() {
+  if (!tracks.length) return;
   mSelect((mCur - 1 + tracks.length) % tracks.length, true);
 }
 
-mRenderList();
+loadMusicCatalog();
 
 // ═══════════════════════════════════════════
 // JOURNAL
