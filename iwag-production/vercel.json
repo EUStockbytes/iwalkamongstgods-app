@@ -80,6 +80,10 @@
       "dest": "/api/create-checkout-session-test.js"
     },
     {
+      "src": "/api/create-billing-portal-session",
+      "dest": "/api/create-billing-portal-session.js"
+    },
+    {
       "src": "/api/create-checkout-session",
       "dest": "/api/create-checkout-session.js"
     },

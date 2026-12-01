@@ -1,0 +1,35 @@
+name: IWAG subscriber cancellation checks
+
+on:
+  push:
+    branches:
+      - fix/iwag-self-service-cancel-20261201
+  pull_request:
+    paths:
+      - 'iwag-production/index.html'
+      - 'iwag-production/vercel.json'
+      - 'iwag-production/api/create-billing-portal-session.js'
+      - 'iwag-production/tests/billing-portal.test.js'
+      - '.github/workflows/iwag-billing-portal.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  billing-security:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: iwag-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: iwag-production/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Billing portal security and renewal tests
+        run: node --test tests/billing-portal.test.js tests/nature-access.test.js
