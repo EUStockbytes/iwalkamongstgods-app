@@ -11,6 +11,7 @@ const packageLoad = (dependencies) => {
   const requireMock = (name) => {
     if (name === 'stripe') return class Stripe { constructor() { return dependencies.stripe; } };
     if (name === '@supabase/supabase-js') return { createClient: () => dependencies.supabase };
+    if (name === './_lib/stripe-ownership') return require('../api/_lib/stripe-ownership');
     throw new Error('Unexpected dependency: ' + name);
   };
   vm.runInNewContext(source, {
@@ -28,14 +29,14 @@ const makeResponse = () => ({
   json(body) { this.jsonBody = body; return this; }
 });
 
-function mockEnvironment({ validToken = true, customerOwner = true, subscriptionOwner = true, subscriptionMetadata = true, subscriptionStatus = 'active', paidPrice = 'price_monthly' } = {}) {
+function mockEnvironment({ validToken = true, customerOwner = true, customerMetadataUserId, subscriptionOwner = true, subscriptionMetadata = true, subscriptionMetadataUserId, subscriptionStatus = 'active', paidPrice = 'price_monthly', emailConfirmed = true } = {}) {
   const calls = [];
   const profile = { id: 'real-user', stripe_customer_id: 'cus_real', stripe_subscription_id: 'sub_real' };
   const stripe = {
-    customers: { async retrieve(id) { calls.push('customer:' + id); return { id, email: customerOwner ? 'member@example.com' : 'other@example.com', metadata: {} }; } },
+    customers: { async retrieve(id) { calls.push('customer:' + id); return { id, email: customerOwner ? 'member@example.com' : 'other@example.com', metadata: customerMetadataUserId ? { userId: customerMetadataUserId } : {} }; } },
     subscriptions: { async *list({ customer }) {
       calls.push('subscriptions:' + customer);
-      yield { id: subscriptionOwner ? 'sub_real' : 'sub_someone_else', metadata: subscriptionMetadata ? { userId: subscriptionOwner ? 'real-user' : 'different-user' } : {}, status: subscriptionStatus, items: { data: [{ price: { id: paidPrice } }] } };
+      yield { id: subscriptionOwner ? 'sub_real' : 'sub_someone_else', metadata: subscriptionMetadata ? { userId: subscriptionMetadataUserId || (subscriptionOwner ? 'real-user' : 'different-user') } : {}, status: subscriptionStatus, items: { data: [{ price: { id: paidPrice } }] } };
     } },
     billingPortal: { sessions: { async create(args) {
       calls.push('portal:' + args.customer);
@@ -47,7 +48,7 @@ function mockEnvironment({ validToken = true, customerOwner = true, subscription
   const supabase = {
     auth: { async getUser(token) {
       calls.push('auth:' + token);
-      return { data: { user: validToken && token === 'valid-token' ? { id: 'real-user', email: 'member@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } : null }, error: null };
+      return { data: { user: validToken && token === 'valid-token' ? { id: 'real-user', email: 'member@example.com', email_confirmed_at: emailConfirmed ? '2026-01-01T00:00:00Z' : null } : null }, error: null };
     } },
     from(table) {
       assert.equal(table, 'profiles');
@@ -100,6 +101,31 @@ test('accepts a legacy subscription without metadata only after confirmed-email 
   await handler({ method: 'POST', headers: { authorization: 'Bearer valid-token' } }, res);
   assert.equal(res.statusCode, 200);
   assert.ok(calls.includes('portal:cus_real'));
+});
+
+test('rejects explicit customer metadata conflict even when confirmed email matches', async () => {
+  const { calls, handler } = mockEnvironment({ customerMetadataUserId: 'different-user' });
+  const res = makeResponse();
+  await handler({ method: 'POST', headers: { authorization: 'Bearer valid-token' } }, res);
+  assert.equal(res.statusCode, 404);
+  assert.ok(!calls.some(call => call.startsWith('subscriptions:')));
+  assert.ok(!calls.some(call => call.startsWith('portal:')));
+});
+
+test('rejects explicit subscription metadata conflict even for the stored paid-through subscription', async () => {
+  const { calls, handler } = mockEnvironment({ subscriptionMetadataUserId: 'different-user' });
+  const res = makeResponse();
+  await handler({ method: 'POST', headers: { authorization: 'Bearer valid-token' } }, res);
+  assert.equal(res.statusCode, 404);
+  assert.ok(!calls.some(call => call.startsWith('portal:')));
+});
+
+test('does not use email fallback until Supabase Auth confirms the email', async () => {
+  const { calls, handler } = mockEnvironment({ subscriptionMetadata: false, emailConfirmed: false });
+  const res = makeResponse();
+  await handler({ method: 'POST', headers: { authorization: 'Bearer valid-token' } }, res);
+  assert.equal(res.statusCode, 404);
+  assert.ok(!calls.some(call => call.startsWith('portal:')));
 });
 
 test('rejects attacker-written Stripe profile IDs when the customer ownership does not match', async () => {

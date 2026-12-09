@@ -1,6 +1,14 @@
 const Stripe = require('stripe');
 const { createClient } = require('@supabase/supabase-js');
 const { buffer } = require('micro');
+const {
+  StripeOwnershipConflictError,
+  customerMatchesUser,
+  explicitOwnerId,
+  ownershipState,
+  resolveConsistentOwnerId,
+  sameEmail
+} = require('./_lib/stripe-ownership');
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const supabase = createClient(
@@ -27,9 +35,9 @@ function planFromSubscription(subscription) {
   throw new Error(`Active Stripe subscription ${subscription.id} has an unknown IWAG price`);
 }
 
-async function findExactlyOneProfile(column, value, caseInsensitive = false) {
+async function findExactlyOneProfile(column, value) {
   let query = supabase.from('profiles').select(PROFILE_FIELDS);
-  query = caseInsensitive ? query.ilike(column, value) : query.eq(column, value);
+  query = query.eq(column, value);
 
   const { data, error } = await query.limit(2);
   if (error) throw error;
@@ -38,52 +46,86 @@ async function findExactlyOneProfile(column, value, caseInsensitive = false) {
   return data[0];
 }
 
-async function resolveProfile({ userId, customerId, email }) {
-  if (isUuid(userId)) {
-    const profile = await findExactlyOneProfile('id', userId);
-    if (profile) return profile;
-  }
-
-  if (email) {
-    const profile = await findExactlyOneProfile('email', email.trim(), true);
-    if (profile) {
-      const { data, error } = await supabase.auth.admin.getUserById(profile.id);
-      if (error) throw error;
-      const authUser = data?.user;
-      if (authUser?.email_confirmed_at && authUser.email?.trim().toLowerCase() === email.trim().toLowerCase()) {
-        return profile;
-      }
-    }
-  }
-
-  throw new Error('No Supabase profile matched Stripe subscription identity');
+function verifiedAuthEmail(user) {
+  return user?.email_confirmed_at && typeof user.email === 'string' && user.email.trim()
+    ? user.email.trim().toLowerCase()
+    : null;
 }
 
-async function retrieveCustomerEmail(customerId) {
+async function findVerifiedAuthUserByEmail(email) {
+  if (typeof email !== 'string' || !email.trim()) return null;
+  const matches = [];
+  const perPage = 1000;
+  for (let page = 1; page <= 100; page++) {
+    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage });
+    if (error) throw error;
+    const users = data?.users || [];
+    for (const user of users) {
+      if (verifiedAuthEmail(user) && sameEmail(user.email, email)) matches.push(user);
+    }
+    if (users.length < perPage) break;
+  }
+  if (matches.length > 1) throw new Error('Multiple confirmed Supabase Auth users matched Stripe email');
+  return matches[0] || null;
+}
+
+async function resolveProfile({ userId, email }) {
+  let authUser;
+  if (userId) {
+    if (!isUuid(userId)) throw new StripeOwnershipConflictError('Stripe ownership metadata is not a valid IWAG user ID');
+    const profile = await findExactlyOneProfile('id', userId);
+    if (!profile) throw new Error('No Supabase profile matched explicit Stripe ownership metadata');
+    const { data, error } = await supabase.auth.admin.getUserById(profile.id);
+    if (error) throw error;
+    authUser = data?.user;
+    if (!authUser) throw new Error('No Supabase Auth identity matched explicit Stripe ownership metadata');
+    return { profile, authUser };
+  }
+
+  authUser = await findVerifiedAuthUserByEmail(email);
+  if (!authUser) throw new Error('No confirmed Supabase Auth identity matched legacy Stripe email');
+  const profile = await findExactlyOneProfile('id', authUser.id);
+  if (!profile) throw new Error('No Supabase profile matched verified Auth identity');
+  return { profile, authUser };
+}
+
+async function retrieveCustomer(customerId) {
   if (!customerId) return null;
   const customer = await stripe.customers.retrieve(customerId);
-  return customer && !customer.deleted ? customer.email : null;
+  return customer && !customer.deleted ? customer : null;
 }
 
-async function collectCustomerIds(profile, eventCustomerId) {
+async function collectCustomerIds(profile, eventCustomer, verifiedEmail) {
   const customerIds = new Set();
-  if (eventCustomerId) customerIds.add(eventCustomerId);
-  const { data, error } = await supabase.auth.admin.getUserById(profile.id);
-  if (error) throw error;
-  const authUser = data?.user;
-  const verifiedEmail = authUser?.email_confirmed_at ? authUser.email?.trim().toLowerCase() : null;
+  if (!customerMatchesUser(eventCustomer, profile.id, verifiedEmail)) {
+    throw new StripeOwnershipConflictError();
+  }
+  customerIds.add(eventCustomer.id);
   if (verifiedEmail) {
     for await (const customer of stripe.customers.list({ email: verifiedEmail, limit: 100 })) {
-      customerIds.add(customer.id);
+      if (customerMatchesUser(customer, profile.id, verifiedEmail)) customerIds.add(customer.id);
     }
   }
 
   return customerIds;
 }
 
-async function collectSubscriptions(customerIds, eventSubscription) {
+function subscriptionCustomerId(subscription) {
+  return typeof subscription?.customer === 'string'
+    ? subscription.customer
+    : subscription?.customer?.id;
+}
+
+function subscriptionOwnedByProfile(subscription, customerIds, profileId) {
+  return customerIds.has(subscriptionCustomerId(subscription)) &&
+    ownershipState(subscription, profileId) !== 'conflict';
+}
+
+async function collectSubscriptions(customerIds, eventSubscription, profileId) {
   const subscriptions = new Map();
-  if (eventSubscription) subscriptions.set(eventSubscription.id, eventSubscription);
+  if (eventSubscription && subscriptionOwnedByProfile(eventSubscription, customerIds, profileId)) {
+    subscriptions.set(eventSubscription.id, eventSubscription);
+  }
 
   for (const customerId of customerIds) {
     try {
@@ -92,7 +134,9 @@ async function collectSubscriptions(customerIds, eventSubscription) {
         status: 'all',
         limit: 100
       })) {
-        subscriptions.set(subscription.id, subscription);
+        if (subscriptionOwnedByProfile(subscription, customerIds, profileId)) {
+          subscriptions.set(subscription.id, subscription);
+        }
       }
     } catch (error) {
       if (error?.code !== 'resource_missing') throw error;
@@ -138,18 +182,20 @@ async function reconcileProfileFromSubscription(eventSubscription, fallbackIdent
   const eventCustomerId = typeof eventSubscription.customer === 'string'
     ? eventSubscription.customer
     : eventSubscription.customer?.id;
-  const customerEmail = fallbackIdentity.email ||
-    eventSubscription.metadata?.email ||
-    await retrieveCustomerEmail(eventCustomerId);
-  const userId = fallbackIdentity.userId || eventSubscription.metadata?.userId;
+  const eventCustomer = await retrieveCustomer(eventCustomerId);
+  if (!eventCustomer) throw new Error('Stripe customer was not found for subscription event');
+  const userId = resolveConsistentOwnerId(
+    fallbackIdentity.userId,
+    explicitOwnerId(eventSubscription),
+    explicitOwnerId(eventCustomer)
+  );
 
-  const profile = await resolveProfile({
+  const { profile, authUser } = await resolveProfile({
     userId,
-    customerId: eventCustomerId,
-    email: customerEmail
+    email: userId ? null : eventCustomer.email
   });
-  const customerIds = await collectCustomerIds(profile, eventCustomerId);
-  const subscriptions = await collectSubscriptions(customerIds, eventSubscription);
+  const customerIds = await collectCustomerIds(profile, eventCustomer, verifiedAuthEmail(authUser));
+  const subscriptions = await collectSubscriptions(customerIds, eventSubscription, profile.id);
   const entitled = chooseEntitledSubscription(subscriptions);
 
   if (entitled) {
@@ -167,7 +213,7 @@ async function reconcileProfileFromSubscription(eventSubscription, fallbackIdent
   } else {
     await updateProfile(profile, {
       plan: 'free',
-      stripe_customer_id: profile.stripe_customer_id || eventCustomerId || null,
+      stripe_customer_id: eventCustomerId || null,
       stripe_subscription_id: null,
       subscription_status: 'inactive',
       subscription_current_period_end: null
@@ -215,7 +261,7 @@ async function handler(req, res) {
         if (session.subscription) {
           const subscription = await stripe.subscriptions.retrieve(session.subscription);
           await reconcileProfileFromSubscription(subscription, {
-            userId: session.client_reference_id || session.metadata?.userId,
+            userId: resolveConsistentOwnerId(session.client_reference_id, session.metadata?.userId),
             email: session.customer_details?.email || session.customer_email || session.metadata?.email
           });
         }
@@ -234,3 +280,12 @@ async function handler(req, res) {
 handler.config = { api: { bodyParser: false } };
 module.exports = handler;
 module.exports.config = handler.config;
+module.exports._test = {
+  collectCustomerIds,
+  collectSubscriptions,
+  findVerifiedAuthUserByEmail,
+  reconcileProfileFromSubscription,
+  resolveProfile,
+  subscriptionOwnedByProfile,
+  verifiedAuthEmail
+};

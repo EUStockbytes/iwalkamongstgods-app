@@ -2,17 +2,17 @@
 
 const Stripe = require('stripe');
 const { createClient } = require('@supabase/supabase-js');
+const {
+  customerMatchesUser,
+  ownershipState,
+  subscriptionMatchesUser
+} = require('./_lib/stripe-ownership');
 
 const PORTAL_CONFIG_ID = 'bpc_1UhpbEK81Nsrb9bIFgrxzeni';
 const RETURN_URL = 'https://app.iwalkamongstgods.com/#pricing';
 
 function errorMessage(error) {
   console.error('IWAG billing portal session failed:', error?.code || error?.name || 'server_error');
-}
-
-function sameEmail(left, right) {
-  return typeof left === 'string' && typeof right === 'string' &&
-    left.trim().length > 0 && left.trim().toLowerCase() === right.trim().toLowerCase();
 }
 
 function verifiedUserEmail(user) {
@@ -52,8 +52,8 @@ function createHandler({ stripe, supabase }) {
       if (!customer || customer.deleted || customer.id !== profile.stripe_customer_id) {
         return res.status(404).json({ error: 'Billing customer not found.' });
       }
-      const customerOwnedByUser = customer.metadata?.userId === user.id ||
-        sameEmail(customer.email, verifiedUserEmail(user));
+      const userEmail = verifiedUserEmail(user);
+      const customerOwnedByUser = customerMatchesUser(customer, user.id, userEmail);
       if (!customerOwnedByUser) {
         return res.status(404).json({ error: 'Billing customer not found.' });
       }
@@ -73,8 +73,12 @@ function createHandler({ stripe, supabase }) {
         // Explicit checkout identity is preferred. The stored subscription is
         // accepted for legacy records only after customer ownership was proved
         // by immutable metadata or the confirmed Supabase Auth email.
-        if (subscription.metadata?.userId === user.id ||
-            (customerOwnedByUser && subscription.id === profile.stripe_subscription_id)) {
+        const subscriptionOwnership = ownershipState(subscription, user.id);
+        if (subscriptionOwnership === 'conflict') {
+          return res.status(404).json({ error: 'No active IWAG subscription was found for this account.' });
+        }
+        if (subscriptionMatchesUser(subscription, customer, user.id, userEmail) &&
+            (subscriptionOwnership === 'match' || subscription.id === profile.stripe_subscription_id)) {
           eligible = true;
           break;
         }
