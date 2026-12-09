@@ -19,6 +19,13 @@ test('music track IDs accept stable slugs and reject paths or arbitrary input', 
 test('premium status comes from server-loaded metadata', () => {
   assert.equal(requiresMembership({ access_level: 'premium' }), true);
   assert.equal(requiresMembership({ access_level: 'free' }), false);
+  for (const access_level of [undefined, null, '', 'Premium', ' premium ', 'subscriber', 0]) {
+    assert.throws(
+      () => requiresMembership({ access_level }),
+      /Unsupported music access level/,
+      String(access_level)
+    );
+  }
 });
 
 test('signed URLs cover normal playback but remain short lived', () => {
@@ -34,9 +41,17 @@ test('premium URL lifetime never exceeds verified paid-through time', () => {
 test('playback endpoint re-reads track access, reuses authoritative entitlement, and signs Storage URLs', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'api', 'music-playback.js'), 'utf8');
   assert.match(source, /from\('music_tracks'\)/);
+  assert.equal((source.match(/\.eq\('published', true\)/g) || []).length, 2);
   assert.match(source, /requiresMembership\(track\)/);
   assert.match(source, /verifiedEntitlement\(/);
   assert.match(source, /createSignedUrl\(track\.storage_object_path, expiresIn\)/);
+  assert.doesNotMatch(source, /console\.error\([^\n]*(playbackUrl|signedUrl)/);
+});
+
+test('service worker bypasses persistent caches for signed private Music media', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+  assert.match(source, /storage\/v1\/object\/sign\/iwag-music-private\//);
+  assert.match(source, /fetch\(request, \{ cache: 'no-store' \}\)/);
 });
 
 test('browser Music player contains no repository MP3 catalogue paths', () => {

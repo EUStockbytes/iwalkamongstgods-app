@@ -94,7 +94,10 @@ module.exports = async function handler(req, res) {
       expiresAt: new Date((Math.floor(Date.now() / 1000) + expiresIn) * 1000).toISOString()
     });
   } catch (error) {
-    console.error('IWAG MUSIC PLAYBACK FAILED:', error.message);
+    console.error('IWAG MUSIC PLAYBACK FAILED', {
+      name: error?.name || 'Error',
+      code: error?.code || null
+    });
     return res.status(500).json({ error: 'Music playback could not be prepared.' });
   }
 };

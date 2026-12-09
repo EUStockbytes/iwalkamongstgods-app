@@ -88,8 +88,16 @@ async function loadProfile(supabase, userId) {
 }
 
 function sameEmail(left, right) {
-  return typeof left === 'string' && typeof right === 'string' &&
-    left.trim().toLowerCase() === right.trim().toLowerCase();
+  if (typeof left !== 'string' || typeof right !== 'string') return false;
+  const normalizedLeft = left.trim().toLowerCase();
+  const normalizedRight = right.trim().toLowerCase();
+  return normalizedLeft.length > 0 && normalizedLeft === normalizedRight;
+}
+
+function verifiedUserEmail(user) {
+  return user?.email_confirmed_at && typeof user?.email === 'string' && user.email.trim()
+    ? user.email.trim().toLowerCase()
+    : null;
 }
 
 function subscriptionMatchesUser(subscription, profileId, userEmail, trustedCustomerIds) {
@@ -109,7 +117,8 @@ function subscriptionMatchesStoredProfile(subscription, profile) {
     ? subscription.customer
     : subscription.customer?.id;
   return subscription.id === profile.stripe_subscription_id &&
-    customerId === profile.stripe_customer_id;
+    customerId === profile.stripe_customer_id &&
+    subscription.metadata?.userId === profile.id;
 }
 
 async function collectVerifiedSubscriptions(stripe, profile, userEmail) {
@@ -167,7 +176,7 @@ async function verifiedEntitlement({ stripe, supabase, user, priceIds, nowSecond
   if (adminEntitlement) return adminEntitlement;
   const profile = await loadProfile(supabase, user.id);
   if (!profile) return null;
-  const subscriptions = await collectVerifiedSubscriptions(stripe, profile, user.email);
+  const subscriptions = await collectVerifiedSubscriptions(stripe, profile, verifiedUserEmail(user));
   return chooseEntitlement(subscriptions, priceIds, nowSeconds);
 }
 
@@ -232,5 +241,6 @@ module.exports = {
   subscriptionMatchesUser,
   subscriptionMatchesStoredProfile,
   verifiedEntitlement,
+  verifiedUserEmail,
   verifyPlaybackToken
 };

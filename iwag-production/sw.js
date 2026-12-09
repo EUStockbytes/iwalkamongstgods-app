@@ -63,6 +63,16 @@ self.addEventListener('fetch', event => {
   // Skip non-GET requests
   if (request.method !== 'GET') return;
 
+  // Signed private Music URLs are cross-origin Supabase requests. Fetch them
+  // without HTTP caching and never add them to the service-worker Cache API.
+  if (
+    url.hostname.endsWith('.supabase.co') &&
+    url.pathname.startsWith('/storage/v1/object/sign/iwag-music-private/')
+  ) {
+    event.respondWith(fetch(request, { cache: 'no-store' }));
+    return;
+  }
+
   // Protected media and access/catalogue APIs must never be served from a
   // public or stale service-worker cache. Ocean Waves is intentionally free.
   if (

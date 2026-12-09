@@ -11,6 +11,7 @@ const {
   subscriptionMatchesStoredProfile,
   subscriptionMatchesUser,
   verifiedEntitlement,
+  verifiedUserEmail,
   verifyPlaybackToken
 } = require('../api/_lib/nature-entitlement');
 const { parseRange } = require('../api/nature-audio');
@@ -130,6 +131,17 @@ test('stored Stripe IDs cannot grant another user access', () => {
     new Set()
   ), true);
   assert.equal(subscriptionMatchesUser(candidate, 'user-1', 'one@example.com', new Set(['cus_other'])), true);
+  assert.equal(subscriptionMatchesStoredProfile(candidate, {
+    id: 'user-1',
+    stripe_customer_id: 'cus_other',
+    stripe_subscription_id: 'sub_test'
+  }), false);
+});
+
+test('email ownership is accepted only after Supabase confirms the address', () => {
+  assert.equal(verifiedUserEmail({ email: 'Member@Example.com', email_confirmed_at: '2026-01-01T00:00:00Z' }), 'member@example.com');
+  assert.equal(verifiedUserEmail({ email: 'member@example.com', email_confirmed_at: null }), null);
+  assert.equal(verifiedUserEmail({ email: '   ', email_confirmed_at: '2026-01-01T00:00:00Z' }), null);
 });
 
 test('production-shaped Annual profile resolves through its verified Stripe pair', async () => {
@@ -145,7 +157,7 @@ test('production-shaped Annual profile resolves through its verified Stripe pair
   const annualSubscription = subscription({
     id: 'sub_production_annual',
     customer: 'cus_production_annual',
-    metadata: {},
+    metadata: { userId: '040fe874-8bfd-46f2-9433-e1e7a52ce8a3' },
     items: {
       data: [{ price: { id: 'price_annual' }, current_period_end: NOW + 86400 }]
     }
@@ -182,7 +194,11 @@ test('production-shaped Annual profile resolves through its verified Stripe pair
   const entitlement = await verifiedEntitlement({
     stripe,
     supabase,
-    user: { id: productionProfile.id, email: productionProfile.email },
+    user: {
+      id: productionProfile.id,
+      email: productionProfile.email,
+      email_confirmed_at: '2026-01-01T00:00:00Z'
+    },
     priceIds: PRICE_IDS,
     nowSeconds: NOW
   });
