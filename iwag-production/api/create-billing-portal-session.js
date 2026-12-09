@@ -2,12 +2,23 @@
 
 const Stripe = require('stripe');
 const { createClient } = require('@supabase/supabase-js');
+const {
+  customerMatchesUser,
+  ownershipState,
+  subscriptionMatchesUser
+} = require('./_lib/stripe-ownership');
 
 const PORTAL_CONFIG_ID = 'bpc_1UhpbEK81Nsrb9bIFgrxzeni';
 const RETURN_URL = 'https://app.iwalkamongstgods.com/#pricing';
 
 function errorMessage(error) {
   console.error('IWAG billing portal session failed:', error?.code || error?.name || 'server_error');
+}
+
+function verifiedUserEmail(user) {
+  return user?.email_confirmed_at && typeof user.email === 'string' && user.email.trim()
+    ? user.email.trim().toLowerCase()
+    : null;
 }
 
 function createHandler({ stripe, supabase }) {
@@ -41,6 +52,11 @@ function createHandler({ stripe, supabase }) {
       if (!customer || customer.deleted || customer.id !== profile.stripe_customer_id) {
         return res.status(404).json({ error: 'Billing customer not found.' });
       }
+      const userEmail = verifiedUserEmail(user);
+      const customerOwnedByUser = customerMatchesUser(customer, user.id, userEmail);
+      if (!customerOwnedByUser) {
+        return res.status(404).json({ error: 'Billing customer not found.' });
+      }
 
       const expectedPrices = [process.env.STRIPE_MONTHLY_PRICE_ID, process.env.STRIPE_ANNUAL_PRICE_ID]
         .filter(value => typeof value === 'string' && value.startsWith('price_'));
@@ -54,10 +70,15 @@ function createHandler({ stripe, supabase }) {
       })) {
         if ((subscription.status !== 'active' && subscription.status !== 'trialing') ||
             !subscription.items?.data?.some(item => expectedPrices.includes(item.price?.id))) continue;
-        // A stored subscription is authoritative; otherwise require explicit
-        // checkout user identity, and never rely on a caller-supplied email.
-        if (subscription.id === profile.stripe_subscription_id ||
-            subscription.metadata?.userId === user.id) {
+        // Explicit checkout identity is preferred. The stored subscription is
+        // accepted for legacy records only after customer ownership was proved
+        // by immutable metadata or the confirmed Supabase Auth email.
+        const subscriptionOwnership = ownershipState(subscription, user.id);
+        if (subscriptionOwnership === 'conflict') {
+          return res.status(404).json({ error: 'No active IWAG subscription was found for this account.' });
+        }
+        if (subscriptionMatchesUser(subscription, customer, user.id, userEmail) &&
+            (subscriptionOwnership === 'match' || subscription.id === profile.stripe_subscription_id)) {
           eligible = true;
           break;
         }

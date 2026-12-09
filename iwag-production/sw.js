@@ -1,6 +1,6 @@
 // ── I WALK AMONGST GODS — Service Worker ──
 // Version — update this to bust cache on new deployments
-const CACHE_NAME = 'iwag-v1.1.1';
+const CACHE_NAME = 'iwag-v1.2.0';
 const OFFLINE_URL = '/index.html';
 const PREMIUM_NATURE_PREFIXES = [
   '/Content/nature/gentle-rain/',
@@ -63,12 +63,23 @@ self.addEventListener('fetch', event => {
   // Skip non-GET requests
   if (request.method !== 'GET') return;
 
-  // Premium Nature Sounds and their entitlement API must never be served from
-  // a public or stale service-worker cache. Ocean Waves is intentionally free.
+  // Signed private Music URLs are cross-origin Supabase requests. Fetch them
+  // without HTTP caching and never add them to the service-worker Cache API.
+  if (
+    url.hostname.endsWith('.supabase.co') &&
+    url.pathname.startsWith('/storage/v1/object/sign/iwag-music-private/')
+  ) {
+    event.respondWith(fetch(request, { cache: 'no-store' }));
+    return;
+  }
+
+  // Protected media and access/catalogue APIs must never be served from a
+  // public or stale service-worker cache. Ocean Waves is intentionally free.
   if (
     url.origin === self.location.origin &&
     (PREMIUM_NATURE_PREFIXES.some(prefix => url.pathname.startsWith(prefix)) ||
-      url.pathname.startsWith('/api/nature-'))
+      url.pathname.startsWith('/api/nature-') ||
+      url.pathname.startsWith('/api/music-'))
   ) {
     // Let the browser handle protected media byte-range requests directly.
     // The origin still verifies signed tokens and returns private, no-store responses.

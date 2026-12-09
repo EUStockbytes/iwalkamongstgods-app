@@ -1,4 +1,8 @@
 const crypto = require('crypto');
+const {
+  customerMatchesUser,
+  ownershipState
+} = require('./stripe-ownership');
 
 const PREMIUM_MEDIA = Object.freeze({
   'gentle-rain/gentle-rain-01.mp3': 'Gentle Rain',
@@ -87,18 +91,18 @@ async function loadProfile(supabase, userId) {
   return data[0];
 }
 
-function sameEmail(left, right) {
-  return typeof left === 'string' && typeof right === 'string' &&
-    left.trim().toLowerCase() === right.trim().toLowerCase();
+function verifiedUserEmail(user) {
+  return user?.email_confirmed_at && typeof user?.email === 'string' && user.email.trim()
+    ? user.email.trim().toLowerCase()
+    : null;
 }
 
 function subscriptionMatchesUser(subscription, profileId, userEmail, trustedCustomerIds) {
   const customerId = typeof subscription?.customer === 'string'
     ? subscription.customer
     : subscription?.customer?.id;
-  return subscription?.metadata?.userId === profileId ||
-    sameEmail(subscription?.metadata?.email, userEmail) ||
-    (customerId && trustedCustomerIds.has(customerId));
+  return Boolean(customerId && trustedCustomerIds.has(customerId) &&
+    ownershipState(subscription, profileId) !== 'conflict');
 }
 
 function subscriptionMatchesStoredProfile(subscription, profile) {
@@ -109,24 +113,27 @@ function subscriptionMatchesStoredProfile(subscription, profile) {
     ? subscription.customer
     : subscription.customer?.id;
   return subscription.id === profile.stripe_subscription_id &&
-    customerId === profile.stripe_customer_id;
+    customerId === profile.stripe_customer_id &&
+    ownershipState(subscription, profile.id) === 'match';
 }
 
 async function collectVerifiedSubscriptions(stripe, profile, userEmail) {
   const subscriptions = new Map();
   const trustedCustomerIds = new Set();
+  let ownershipConflict = false;
 
   if (userEmail) {
     for await (const customer of stripe.customers.list({ email: userEmail, limit: 100 })) {
-      if (sameEmail(customer.email, userEmail)) trustedCustomerIds.add(customer.id);
+      if (ownershipState(customer, profile.id) === 'conflict') ownershipConflict = true;
+      if (customerMatchesUser(customer, profile.id, userEmail)) trustedCustomerIds.add(customer.id);
     }
   }
 
   if (profile.stripe_customer_id) {
     try {
       const customer = await stripe.customers.retrieve(profile.stripe_customer_id);
-      if (customer && !customer.deleted &&
-          (sameEmail(customer.email, userEmail) || customer.metadata?.userId === profile.id)) {
+      if (ownershipState(customer, profile.id) === 'conflict') ownershipConflict = true;
+      if (customerMatchesUser(customer, profile.id, userEmail)) {
         trustedCustomerIds.add(customer.id);
       }
     } catch (error) {
@@ -137,8 +144,8 @@ async function collectVerifiedSubscriptions(stripe, profile, userEmail) {
   if (profile.stripe_subscription_id) {
     try {
       const subscription = await stripe.subscriptions.retrieve(profile.stripe_subscription_id);
-      if (subscriptionMatchesUser(subscription, profile.id, userEmail, trustedCustomerIds) ||
-          subscriptionMatchesStoredProfile(subscription, profile)) {
+      if (ownershipState(subscription, profile.id) === 'conflict') ownershipConflict = true;
+      if (subscriptionMatchesUser(subscription, profile.id, userEmail, trustedCustomerIds)) {
         subscriptions.set(subscription.id, subscription);
       }
     } catch (error) {
@@ -153,13 +160,16 @@ async function collectVerifiedSubscriptions(stripe, profile, userEmail) {
         status: 'all',
         limit: 100
       })) {
-        subscriptions.set(subscription.id, subscription);
+        if (ownershipState(subscription, profile.id) === 'conflict') ownershipConflict = true;
+        if (subscriptionMatchesUser(subscription, profile.id, userEmail, trustedCustomerIds)) {
+          subscriptions.set(subscription.id, subscription);
+        }
       }
     } catch (error) {
       if (error?.code !== 'resource_missing') throw error;
     }
   }
-  return [...subscriptions.values()];
+  return ownershipConflict ? [] : [...subscriptions.values()];
 }
 
 async function verifiedEntitlement({ stripe, supabase, user, priceIds, nowSeconds }) {
@@ -167,7 +177,7 @@ async function verifiedEntitlement({ stripe, supabase, user, priceIds, nowSecond
   if (adminEntitlement) return adminEntitlement;
   const profile = await loadProfile(supabase, user.id);
   if (!profile) return null;
-  const subscriptions = await collectVerifiedSubscriptions(stripe, profile, user.email);
+  const subscriptions = await collectVerifiedSubscriptions(stripe, profile, verifiedUserEmail(user));
   return chooseEntitlement(subscriptions, priceIds, nowSeconds);
 }
 
@@ -232,5 +242,6 @@ module.exports = {
   subscriptionMatchesUser,
   subscriptionMatchesStoredProfile,
   verifiedEntitlement,
+  verifiedUserEmail,
   verifyPlaybackToken
 };

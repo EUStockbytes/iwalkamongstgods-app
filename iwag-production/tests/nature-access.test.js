@@ -11,6 +11,7 @@ const {
   subscriptionMatchesStoredProfile,
   subscriptionMatchesUser,
   verifiedEntitlement,
+  verifiedUserEmail,
   verifyPlaybackToken
 } = require('../api/_lib/nature-entitlement');
 const { parseRange } = require('../api/nature-audio');
@@ -128,8 +129,97 @@ test('stored Stripe IDs cannot grant another user access', () => {
     'user-1',
     'one@example.com',
     new Set()
+  ), false);
+  assert.equal(subscriptionMatchesUser(
+    { ...candidate, metadata: { userId: 'user-1' } },
+    'user-1',
+    'one@example.com',
+    new Set(['cus_other'])
   ), true);
-  assert.equal(subscriptionMatchesUser(candidate, 'user-1', 'one@example.com', new Set(['cus_other'])), true);
+  assert.equal(subscriptionMatchesUser(candidate, 'user-1', 'one@example.com', new Set(['cus_other'])), false);
+  assert.equal(subscriptionMatchesStoredProfile(candidate, {
+    id: 'user-1',
+    stripe_customer_id: 'cus_other',
+    stripe_subscription_id: 'sub_test'
+  }), false);
+});
+
+test('email ownership is accepted only after Supabase confirms the address', () => {
+  assert.equal(verifiedUserEmail({ email: 'Member@Example.com', email_confirmed_at: '2026-01-01T00:00:00Z' }), 'member@example.com');
+  assert.equal(verifiedUserEmail({ email: 'member@example.com', email_confirmed_at: null }), null);
+  assert.equal(verifiedUserEmail({ email: '   ', email_confirmed_at: '2026-01-01T00:00:00Z' }), null);
+});
+
+test('legacy subscriptions without userId metadata remain eligible through confirmed customer email', async () => {
+  const profile = { id: 'legacy-user', stripe_customer_id: 'cus_legacy', stripe_subscription_id: 'sub_legacy' };
+  const legacySubscription = subscription({ id: 'sub_legacy', customer: 'cus_legacy', metadata: {} });
+  const supabase = { from() { return { select() { return this; }, eq() { return this; }, limit: async () => ({ data: [profile], error: null }) }; } };
+  const stripe = {
+    customers: {
+      list: async function* () { yield { id: 'cus_legacy', email: 'legacy@example.com', metadata: {} }; },
+      retrieve: async () => ({ id: 'cus_legacy', email: 'legacy@example.com', metadata: {} })
+    },
+    subscriptions: {
+      retrieve: async () => legacySubscription,
+      list: async function* () { yield legacySubscription; }
+    }
+  };
+  const entitlement = await verifiedEntitlement({
+    stripe,
+    supabase,
+    user: { id: 'legacy-user', email: 'legacy@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' },
+    priceIds: PRICE_IDS,
+    nowSeconds: NOW
+  });
+  assert.equal(entitlement?.subscriptionId, 'sub_legacy');
+});
+
+test('explicit customer or subscription ownership conflicts override matching email', async () => {
+  const profile = { id: 'real-user', stripe_customer_id: 'cus_real', stripe_subscription_id: 'sub_real' };
+  const supabase = { from() { return { select() { return this; }, eq() { return this; }, limit: async () => ({ data: [profile], error: null }) }; } };
+  const run = async ({ customerMetadata = {}, subscriptionMetadata = {} }) => verifiedEntitlement({
+    stripe: {
+      customers: {
+        list: async function* () { yield { id: 'cus_real', email: 'member@example.com', metadata: customerMetadata }; },
+        retrieve: async () => ({ id: 'cus_real', email: 'member@example.com', metadata: customerMetadata })
+      },
+      subscriptions: {
+        retrieve: async () => subscription({ id: 'sub_real', customer: 'cus_real', metadata: subscriptionMetadata }),
+        list: async function* () { yield subscription({ id: 'sub_real', customer: 'cus_real', metadata: subscriptionMetadata }); }
+      }
+    },
+    supabase,
+    user: { id: 'real-user', email: 'member@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' },
+    priceIds: PRICE_IDS,
+    nowSeconds: NOW
+  });
+
+  assert.equal(await run({ customerMetadata: { userId: 'different-user' } }), null);
+  assert.equal(await run({ customerMetadata: { userId: 'real-user' }, subscriptionMetadata: { userId: 'different-user' } }), null);
+  assert.equal((await run({ customerMetadata: { userId: 'real-user' }, subscriptionMetadata: { userId: 'real-user' } }))?.subscriptionId, 'sub_real');
+  assert.equal((await run({}))?.subscriptionId, 'sub_real');
+});
+
+test('metadata-absent entitlement does not fall back to an unconfirmed email', async () => {
+  const profile = { id: 'real-user', stripe_customer_id: 'cus_real', stripe_subscription_id: 'sub_real' };
+  const legacySubscription = subscription({ id: 'sub_real', customer: 'cus_real', metadata: {} });
+  const entitlement = await verifiedEntitlement({
+    stripe: {
+      customers: {
+        list: async function* () { yield { id: 'cus_real', email: 'member@example.com', metadata: {} }; },
+        retrieve: async () => ({ id: 'cus_real', email: 'member@example.com', metadata: {} })
+      },
+      subscriptions: {
+        retrieve: async () => legacySubscription,
+        list: async function* () { yield legacySubscription; }
+      }
+    },
+    supabase: { from() { return { select() { return this; }, eq() { return this; }, limit: async () => ({ data: [profile], error: null }) }; } },
+    user: { id: 'real-user', email: 'member@example.com', email_confirmed_at: null },
+    priceIds: PRICE_IDS,
+    nowSeconds: NOW
+  });
+  assert.equal(entitlement, null);
 });
 
 test('production-shaped Annual profile resolves through its verified Stripe pair', async () => {
@@ -145,7 +235,7 @@ test('production-shaped Annual profile resolves through its verified Stripe pair
   const annualSubscription = subscription({
     id: 'sub_production_annual',
     customer: 'cus_production_annual',
-    metadata: {},
+    metadata: { userId: '040fe874-8bfd-46f2-9433-e1e7a52ce8a3' },
     items: {
       data: [{ price: { id: 'price_annual' }, current_period_end: NOW + 86400 }]
     }
@@ -162,7 +252,7 @@ test('production-shaped Annual profile resolves through its verified Stripe pair
   const stripe = {
     customers: {
       list: async function* () {},
-      retrieve: async () => ({ id: 'cus_production_annual', email: null, metadata: {} })
+      retrieve: async () => ({ id: 'cus_production_annual', email: null, metadata: { userId: productionProfile.id } })
     },
     subscriptions: {
       retrieve: async () => annualSubscription,
@@ -182,7 +272,11 @@ test('production-shaped Annual profile resolves through its verified Stripe pair
   const entitlement = await verifiedEntitlement({
     stripe,
     supabase,
-    user: { id: productionProfile.id, email: productionProfile.email },
+    user: {
+      id: productionProfile.id,
+      email: productionProfile.email,
+      email_confirmed_at: '2026-01-01T00:00:00Z'
+    },
     priceIds: PRICE_IDS,
     nowSeconds: NOW
   });

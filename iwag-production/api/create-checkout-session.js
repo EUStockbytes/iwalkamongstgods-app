@@ -1,11 +1,11 @@
 const Stripe = require('stripe');
 const { createClient } = require('@supabase/supabase-js');
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-);
+const {
+  StripeOwnershipConflictError,
+  customerMatchesUser,
+  ownershipState,
+  subscriptionMatchesUser
+} = require('./_lib/stripe-ownership');
 
 function pickPrice(plan) {
   if (plan !== 'monthly' && plan !== 'annual') {
@@ -28,7 +28,13 @@ function bearerToken(req) {
   return authorization.startsWith('Bearer ') ? authorization.slice(7) : null;
 }
 
-async function authenticatedUser(req) {
+function verifiedUserEmail(user) {
+  return user?.email_confirmed_at && typeof user.email === 'string' && user.email.trim()
+    ? user.email.trim().toLowerCase()
+    : null;
+}
+
+async function authenticatedUser(supabase, req) {
   const token = bearerToken(req);
   if (!token) return null;
 
@@ -37,7 +43,7 @@ async function authenticatedUser(req) {
   return data.user;
 }
 
-async function loadProfile(userId) {
+async function loadProfile(supabase, userId) {
   const { data, error } = await supabase
     .from('profiles')
     .select('id,email,plan,stripe_customer_id,stripe_subscription_id,subscription_status')
@@ -51,13 +57,14 @@ async function loadProfile(userId) {
   return data[0];
 }
 
-async function findStripeCustomers(profile, userEmail) {
+async function findStripeCustomers(stripe, profile, userId, userEmail) {
   const customers = new Map();
 
   if (profile.stripe_customer_id) {
     try {
       const customer = await stripe.customers.retrieve(profile.stripe_customer_id);
-      if (customer && !customer.deleted) customers.set(customer.id, customer);
+      if (ownershipState(customer, userId) === 'conflict') throw new StripeOwnershipConflictError();
+      if (customerMatchesUser(customer, userId, userEmail)) customers.set(customer.id, customer);
     } catch (error) {
       if (error?.code !== 'resource_missing') throw error;
     }
@@ -65,21 +72,26 @@ async function findStripeCustomers(profile, userEmail) {
 
   if (userEmail) {
     for await (const customer of stripe.customers.list({ email: userEmail, limit: 100 })) {
-      customers.set(customer.id, customer);
+      if (ownershipState(customer, userId) === 'conflict') throw new StripeOwnershipConflictError();
+      if (customerMatchesUser(customer, userId, userEmail)) customers.set(customer.id, customer);
     }
   }
 
   return [...customers.values()];
 }
 
-async function findEntitledSubscription(customers) {
+async function findEntitledSubscription(stripe, customers, userId, userEmail) {
   for (const customer of customers) {
     for await (const subscription of stripe.subscriptions.list({
       customer: customer.id,
       status: 'all',
       limit: 100
     })) {
-      if (subscription.status === 'active' || subscription.status === 'trialing') {
+      if (subscription.status !== 'active' && subscription.status !== 'trialing') continue;
+      if (ownershipState(subscription, userId) === 'conflict') {
+        throw new StripeOwnershipConflictError();
+      }
+      if (subscriptionMatchesUser(subscription, customer, userId, userEmail)) {
         return subscription;
       }
     }
@@ -87,21 +99,22 @@ async function findEntitledSubscription(customers) {
   return null;
 }
 
-module.exports = async function handler(req, res) {
+function createHandler({ stripe, supabase }) {
+  return async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   try {
-    const user = await authenticatedUser(req);
+    const user = await authenticatedUser(supabase, req);
     if (!user) return res.status(401).json({ error: 'Please sign in again before starting Checkout.' });
 
     const { plan } = req.body || {};
     const price = pickPrice(plan);
-    const profile = await loadProfile(user.id);
-    const email = profile.email || user.email;
+    const profile = await loadProfile(supabase, user.id);
+    const email = verifiedUserEmail(user);
     if (!email) return res.status(400).json({ error: 'Your IWAG account has no email address.' });
 
-    const customers = await findStripeCustomers(profile, email);
-    const activeSubscription = await findEntitledSubscription(customers);
+    const customers = await findStripeCustomers(stripe, profile, user.id, email);
+    const activeSubscription = await findEntitledSubscription(stripe, customers, user.id, email);
     if (activeSubscription) {
       return res.status(409).json({
         code: 'subscription_active',
@@ -148,6 +161,24 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({ url: session.url });
   } catch (error) {
     console.error('IWAG LIVE CHECKOUT FAILED:', error);
+    if (error instanceof StripeOwnershipConflictError || error?.code === 'stripe_ownership_conflict') {
+      return res.status(403).json({ error: 'Stripe ownership could not be verified for this IWAG account.' });
+    }
     return res.status(500).json({ error: error.message });
   }
+  };
+}
+
+let defaultHandler;
+module.exports = async function handler(req, res) {
+  if (!defaultHandler) {
+    defaultHandler = createHandler({
+      stripe: new Stripe(process.env.STRIPE_SECRET_KEY),
+      supabase: createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
+    });
+  }
+  return defaultHandler(req, res);
 };
+module.exports.createHandler = createHandler;
+module.exports.findEntitledSubscription = findEntitledSubscription;
+module.exports.findStripeCustomers = findStripeCustomers;
