@@ -28,6 +28,22 @@ function bearerToken(req) {
   return authorization.startsWith('Bearer ') ? authorization.slice(7) : null;
 }
 
+function sameEmail(left, right) {
+  return typeof left === 'string' && typeof right === 'string' &&
+    left.trim().length > 0 && left.trim().toLowerCase() === right.trim().toLowerCase();
+}
+
+function verifiedUserEmail(user) {
+  return user?.email_confirmed_at && typeof user.email === 'string' && user.email.trim()
+    ? user.email.trim().toLowerCase()
+    : null;
+}
+
+function customerMatchesUser(customer, userId, email) {
+  return Boolean(customer && !customer.deleted &&
+    (customer.metadata?.userId === userId || sameEmail(customer.email, email)));
+}
+
 async function authenticatedUser(req) {
   const token = bearerToken(req);
   if (!token) return null;
@@ -51,13 +67,13 @@ async function loadProfile(userId) {
   return data[0];
 }
 
-async function findStripeCustomers(profile, userEmail) {
+async function findStripeCustomers(profile, userId, userEmail) {
   const customers = new Map();
 
   if (profile.stripe_customer_id) {
     try {
       const customer = await stripe.customers.retrieve(profile.stripe_customer_id);
-      if (customer && !customer.deleted) customers.set(customer.id, customer);
+      if (customerMatchesUser(customer, userId, userEmail)) customers.set(customer.id, customer);
     } catch (error) {
       if (error?.code !== 'resource_missing') throw error;
     }
@@ -65,7 +81,7 @@ async function findStripeCustomers(profile, userEmail) {
 
   if (userEmail) {
     for await (const customer of stripe.customers.list({ email: userEmail, limit: 100 })) {
-      customers.set(customer.id, customer);
+      if (customerMatchesUser(customer, userId, userEmail)) customers.set(customer.id, customer);
     }
   }
 
@@ -97,10 +113,10 @@ module.exports = async function handler(req, res) {
     const { plan } = req.body || {};
     const price = pickPrice(plan);
     const profile = await loadProfile(user.id);
-    const email = profile.email || user.email;
+    const email = verifiedUserEmail(user);
     if (!email) return res.status(400).json({ error: 'Your IWAG account has no email address.' });
 
-    const customers = await findStripeCustomers(profile, email);
+    const customers = await findStripeCustomers(profile, user.id, email);
     const activeSubscription = await findEntitledSubscription(customers);
     if (activeSubscription) {
       return res.status(409).json({

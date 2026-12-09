@@ -28,14 +28,14 @@ const makeResponse = () => ({
   json(body) { this.jsonBody = body; return this; }
 });
 
-function mockEnvironment({ validToken = true, subscriptionOwner = true, subscriptionStatus = 'active', paidPrice = 'price_monthly' } = {}) {
+function mockEnvironment({ validToken = true, customerOwner = true, subscriptionOwner = true, subscriptionMetadata = true, subscriptionStatus = 'active', paidPrice = 'price_monthly' } = {}) {
   const calls = [];
   const profile = { id: 'real-user', stripe_customer_id: 'cus_real', stripe_subscription_id: 'sub_real' };
   const stripe = {
-    customers: { async retrieve(id) { calls.push('customer:' + id); return { id }; } },
+    customers: { async retrieve(id) { calls.push('customer:' + id); return { id, email: customerOwner ? 'member@example.com' : 'other@example.com', metadata: {} }; } },
     subscriptions: { async *list({ customer }) {
       calls.push('subscriptions:' + customer);
-      yield { id: subscriptionOwner ? 'sub_real' : 'sub_someone_else', metadata: { userId: subscriptionOwner ? 'real-user' : 'different-user' }, status: subscriptionStatus, items: { data: [{ price: { id: paidPrice } }] } };
+      yield { id: subscriptionOwner ? 'sub_real' : 'sub_someone_else', metadata: subscriptionMetadata ? { userId: subscriptionOwner ? 'real-user' : 'different-user' } : {}, status: subscriptionStatus, items: { data: [{ price: { id: paidPrice } }] } };
     } },
     billingPortal: { sessions: { async create(args) {
       calls.push('portal:' + args.customer);
@@ -47,7 +47,7 @@ function mockEnvironment({ validToken = true, subscriptionOwner = true, subscrip
   const supabase = {
     auth: { async getUser(token) {
       calls.push('auth:' + token);
-      return { data: { user: validToken && token === 'valid-token' ? { id: 'real-user' } : null }, error: null };
+      return { data: { user: validToken && token === 'valid-token' ? { id: 'real-user', email: 'member@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } : null }, error: null };
     } },
     from(table) {
       assert.equal(table, 'profiles');
@@ -91,6 +91,23 @@ test('rejects a subscription belonging to another user without creating a portal
   const res = makeResponse();
   await handler({ method: 'POST', headers: { authorization: 'Bearer valid-token' } }, res);
   assert.equal(res.statusCode, 404);
+  assert.ok(!calls.some(call => call.startsWith('portal:')));
+});
+
+test('accepts a legacy subscription without metadata only after confirmed-email customer ownership', async () => {
+  const { calls, handler } = mockEnvironment({ subscriptionMetadata: false });
+  const res = makeResponse();
+  await handler({ method: 'POST', headers: { authorization: 'Bearer valid-token' } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.ok(calls.includes('portal:cus_real'));
+});
+
+test('rejects attacker-written Stripe profile IDs when the customer ownership does not match', async () => {
+  const { calls, handler } = mockEnvironment({ customerOwner: false });
+  const res = makeResponse();
+  await handler({ method: 'POST', headers: { authorization: 'Bearer valid-token' } }, res);
+  assert.equal(res.statusCode, 404);
+  assert.ok(!calls.some(call => call.startsWith('subscriptions:')));
   assert.ok(!calls.some(call => call.startsWith('portal:')));
 });
 

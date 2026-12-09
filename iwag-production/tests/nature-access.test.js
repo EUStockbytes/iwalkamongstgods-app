@@ -144,6 +144,30 @@ test('email ownership is accepted only after Supabase confirms the address', () 
   assert.equal(verifiedUserEmail({ email: '   ', email_confirmed_at: '2026-01-01T00:00:00Z' }), null);
 });
 
+test('legacy subscriptions without userId metadata remain eligible through confirmed customer email', async () => {
+  const profile = { id: 'legacy-user', stripe_customer_id: 'cus_legacy', stripe_subscription_id: 'sub_legacy' };
+  const legacySubscription = subscription({ id: 'sub_legacy', customer: 'cus_legacy', metadata: {} });
+  const supabase = { from() { return { select() { return this; }, eq() { return this; }, limit: async () => ({ data: [profile], error: null }) }; } };
+  const stripe = {
+    customers: {
+      list: async function* () { yield { id: 'cus_legacy', email: 'legacy@example.com', metadata: {} }; },
+      retrieve: async () => ({ id: 'cus_legacy', email: 'legacy@example.com', metadata: {} })
+    },
+    subscriptions: {
+      retrieve: async () => legacySubscription,
+      list: async function* () { yield legacySubscription; }
+    }
+  };
+  const entitlement = await verifiedEntitlement({
+    stripe,
+    supabase,
+    user: { id: 'legacy-user', email: 'legacy@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' },
+    priceIds: PRICE_IDS,
+    nowSeconds: NOW
+  });
+  assert.equal(entitlement?.subscriptionId, 'sub_legacy');
+});
+
 test('production-shaped Annual profile resolves through its verified Stripe pair', async () => {
   const productionProfile = {
     id: '040fe874-8bfd-46f2-9433-e1e7a52ce8a3',

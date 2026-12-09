@@ -44,14 +44,16 @@ async function resolveProfile({ userId, customerId, email }) {
     if (profile) return profile;
   }
 
-  if (customerId) {
-    const profile = await findExactlyOneProfile('stripe_customer_id', customerId);
-    if (profile) return profile;
-  }
-
   if (email) {
     const profile = await findExactlyOneProfile('email', email.trim(), true);
-    if (profile) return profile;
+    if (profile) {
+      const { data, error } = await supabase.auth.admin.getUserById(profile.id);
+      if (error) throw error;
+      const authUser = data?.user;
+      if (authUser?.email_confirmed_at && authUser.email?.trim().toLowerCase() === email.trim().toLowerCase()) {
+        return profile;
+      }
+    }
   }
 
   throw new Error('No Supabase profile matched Stripe subscription identity');
@@ -66,10 +68,12 @@ async function retrieveCustomerEmail(customerId) {
 async function collectCustomerIds(profile, eventCustomerId) {
   const customerIds = new Set();
   if (eventCustomerId) customerIds.add(eventCustomerId);
-  if (profile.stripe_customer_id) customerIds.add(profile.stripe_customer_id);
-
-  if (profile.email) {
-    for await (const customer of stripe.customers.list({ email: profile.email, limit: 100 })) {
+  const { data, error } = await supabase.auth.admin.getUserById(profile.id);
+  if (error) throw error;
+  const authUser = data?.user;
+  const verifiedEmail = authUser?.email_confirmed_at ? authUser.email?.trim().toLowerCase() : null;
+  if (verifiedEmail) {
+    for await (const customer of stripe.customers.list({ email: verifiedEmail, limit: 100 })) {
       customerIds.add(customer.id);
     }
   }

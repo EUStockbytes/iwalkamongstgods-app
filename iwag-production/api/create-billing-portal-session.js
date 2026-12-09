@@ -10,6 +10,17 @@ function errorMessage(error) {
   console.error('IWAG billing portal session failed:', error?.code || error?.name || 'server_error');
 }
 
+function sameEmail(left, right) {
+  return typeof left === 'string' && typeof right === 'string' &&
+    left.trim().length > 0 && left.trim().toLowerCase() === right.trim().toLowerCase();
+}
+
+function verifiedUserEmail(user) {
+  return user?.email_confirmed_at && typeof user.email === 'string' && user.email.trim()
+    ? user.email.trim().toLowerCase()
+    : null;
+}
+
 function createHandler({ stripe, supabase }) {
   return async function handler(req, res) {
     if (req.method !== 'POST') {
@@ -41,6 +52,11 @@ function createHandler({ stripe, supabase }) {
       if (!customer || customer.deleted || customer.id !== profile.stripe_customer_id) {
         return res.status(404).json({ error: 'Billing customer not found.' });
       }
+      const customerOwnedByUser = customer.metadata?.userId === user.id ||
+        sameEmail(customer.email, verifiedUserEmail(user));
+      if (!customerOwnedByUser) {
+        return res.status(404).json({ error: 'Billing customer not found.' });
+      }
 
       const expectedPrices = [process.env.STRIPE_MONTHLY_PRICE_ID, process.env.STRIPE_ANNUAL_PRICE_ID]
         .filter(value => typeof value === 'string' && value.startsWith('price_'));
@@ -54,10 +70,11 @@ function createHandler({ stripe, supabase }) {
       })) {
         if ((subscription.status !== 'active' && subscription.status !== 'trialing') ||
             !subscription.items?.data?.some(item => expectedPrices.includes(item.price?.id))) continue;
-        // A stored subscription is authoritative; otherwise require explicit
-        // checkout user identity, and never rely on a caller-supplied email.
-        if (subscription.id === profile.stripe_subscription_id ||
-            subscription.metadata?.userId === user.id) {
+        // Explicit checkout identity is preferred. The stored subscription is
+        // accepted for legacy records only after customer ownership was proved
+        // by immutable metadata or the confirmed Supabase Auth email.
+        if (subscription.metadata?.userId === user.id ||
+            (customerOwnedByUser && subscription.id === profile.stripe_subscription_id)) {
           eligible = true;
           break;
         }
