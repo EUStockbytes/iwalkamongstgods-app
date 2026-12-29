@@ -172,9 +172,18 @@ async function collectVerifiedSubscriptions(stripe, profile, userEmail) {
   return ownershipConflict ? [] : [...subscriptions.values()];
 }
 
-async function verifiedEntitlement({ stripe, supabase, user, priceIds, nowSeconds }) {
+async function verifiedEntitlement({ stripe, supabase, user, priceIds, nowSeconds, requireStore = false }) {
   const adminEntitlement = assessAdminEntitlement(user, nowSeconds);
   if (adminEntitlement) return adminEntitlement;
+  if (process.env.IWAG_STORE_ENV) {
+    try {
+      const store = await require('./stores').lookup(supabase,user.id);
+      if (store) return store;
+    } catch (error) {
+      // Preserve Stripe access during a store outage. A failed check cannot permit a purchase.
+      if (requireStore) throw error;
+    }
+  }
   const profile = await loadProfile(supabase, user.id);
   if (!profile) return null;
   const subscriptions = await collectVerifiedSubscriptions(stripe, profile, verifiedUserEmail(user));

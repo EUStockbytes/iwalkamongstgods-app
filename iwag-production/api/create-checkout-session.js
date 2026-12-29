@@ -107,6 +107,9 @@ function createHandler({ stripe, supabase }) {
     const user = await authenticatedUser(supabase, req);
     if (!user) return res.status(401).json({ error: 'Please sign in again before starting Checkout.' });
 
+    if (process.env.IWAG_STORE_ENV && await require('./_lib/stores').lookup(supabase,user.id)) {
+      return res.status(409).json({code:'subscription_active',error:'Membership already active.'});
+    }
     const { plan } = req.body || {};
     const price = pickPrice(plan);
     const profile = await loadProfile(supabase, user.id);

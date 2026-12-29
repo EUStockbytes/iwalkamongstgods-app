@@ -14,15 +14,13 @@
     "publish:album-one-assets": "node scripts/publish-album-one-assets.js"
   },
   "dependencies": {
+    "@apple/app-store-server-library": "4.0.0",
     "@supabase/supabase-js": "^2.45.4",
+    "jose": "6.3.1",
     "micro": "^10.0.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "react-router-dom": "^6.26.2",
     "stripe": "^22.2.2"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^4.3.1",
-    "vite": "^5.4.1"
+    "vite": "8.4.6"
   }
 }

@@ -1,0 +1,28 @@
+{
+  "name": "iwag-ios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "IWAG iPhone",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build-web.mjs",
+    "sync": "npm run build && cap sync ios",
+    "test": "npm run build && node --test tests/*.mjs"
+  },
+  "dependencies": {
+    "@capacitor/core": "9.1.1",
+    "@capacitor/ios": "9.1.1",
+    "@supabase/supabase-js": "2.120.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.1",
+    "@electric-sql/pglite": "0.6.4",
+    "esbuild": "0.28.2",
+    "jsdom": "29.1.1"
+  },
+  "overrides": {
+    "tar": "8.0.2"
+  }
+}

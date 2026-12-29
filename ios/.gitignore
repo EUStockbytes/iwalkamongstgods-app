@@ -1,0 +1,11 @@
+node_modules/
+www/
+ios/App/CapApp-SPM/symlinks/
+*.p8
+*.p12
+*.mobileprovision
+.env*
+build/
+*.xcarchive
+*.ipa
+.DS_Store

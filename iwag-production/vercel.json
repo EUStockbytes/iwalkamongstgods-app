@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 2, "git": {"deploymentEnabled":{"feature/iwag-ios":false}},
   "builds": [
     {
       "src": "index.html",
@@ -63,6 +63,7 @@
     }
   ],
   "routes": [
+    {"src":"/api/ios","dest":"/api/ios.js"},
     {
       "src": "/Content/nature/(gentle-rain|mountain-river|forest-birds|wind-through-trees|gentle-thunderstorm|fireplace-rain|meadow-breeze|waterfall|summer-night-forest)/(.*\\.mp3)",
       "dest": "/api/nature-audio.js?media=$1/$2"

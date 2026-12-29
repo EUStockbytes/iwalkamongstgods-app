@@ -1,0 +1,31 @@
+name: IWAG iPhone verification
+on:
+  push:
+    branches: [feature/iwag-ios]
+    paths: ['ios/**', 'iwag-production/**', '.github/workflows/iwag-ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  iphone:
+    if: github.repository == 'EUStockbytes/iwalkamongstgods-app' && github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ios/
+            /iwag-production/*.html
+            /iwag-production/*.js
+            /iwag-production/*.json
+            /iwag-production/api/
+            /iwag-production/icons/
+            /iwag-production/sql/
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '26'
+      - name: Build and verify iPhone application
+        run: bash ios/scripts/verify-mac.sh

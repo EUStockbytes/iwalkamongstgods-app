@@ -1387,7 +1387,7 @@ function updateUI() {
   // Subscriber self-service for active paid memberships.
   const manageButton = document.getElementById('navManageMembership');
   const billingControls = document.getElementById('memberBillingControls');
-  const manageVisible = loggedIn && (plan === 'divine' || plan === 'annual');
+  const manageVisible = !currentProfile?.storeChannel && loggedIn && (plan === 'divine' || plan === 'annual');
   if (manageButton) manageButton.style.display = manageVisible ? 'inline-block' : 'none';
   if (billingControls) billingControls.style.display = manageVisible ? 'block' : 'none';
 
@@ -1938,6 +1938,11 @@ async function refreshNatureAccess() {
     });
     const result = await response.json();
     if (requestId !== natureAccessRequestId) return;
+    if (response.ok && result.entitled && result.channel && currentProfile) {
+      currentProfile = {...currentProfile, plan:result.plan, storeChannel:result.channel};
+      updateUI();
+      affPopulateDropdown();
+    }
     natureAccessState = response.ok && result.entitled ? 'entitled' : 'not-entitled';
   } catch (error) {
     console.error('Nature access check failed:', error);
@@ -2583,11 +2588,16 @@ async function saveEntry() {
   document.getElementById('dStatJournal').textContent = cur + 1;
 }
 
+function journalText(value) {
+  const node = document.createElement('span');
+  node.textContent = value ?? '';
+  return node.innerHTML;
+}
 function prependJournalEntry(entry) {
   const el = document.getElementById('jEntries');
   const div = document.createElement('div');
   div.className = 'jentry';
-  div.innerHTML = `${entry.id ? `<button class="jentry-delete" onclick="deleteJournalEntry('${entry.id}')">Delete</button>` : ''}<div class="jentry-date">${new Date(entry.date).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}</div><div class="jentry-q">${entry.q}</div><div class="jentry-text">${entry.text}</div>`;
+  div.innerHTML = `${entry.id ? `<button class="jentry-delete" onclick="deleteJournalEntry('${entry.id}')">Delete</button>` : ''}<div class="jentry-date">${new Date(entry.date).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}</div><div class="jentry-q">${journalText(entry.q)}</div><div class="jentry-text">${journalText(entry.text)}</div>`;
   el.prepend(div);
 }
 
@@ -2608,8 +2618,8 @@ async function loadJournalEntries(append = false) {
     <div class="jentry">
       <button class="jentry-delete" onclick="deleteJournalEntry('${e.id}')">Delete</button>
       <div class="jentry-date">${new Date(e.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}</div>
-      <div class="jentry-q">${e.prompt}</div>
-      <div class="jentry-text">${e.content}</div>
+      <div class="jentry-q">${journalText(e.prompt)}</div>
+      <div class="jentry-text">${journalText(e.content)}</div>
     </div>`).join('');
 
   if (append) el.insertAdjacentHTML('beforeend', html);
