@@ -44,4 +44,13 @@ begin
 end $$;
 revoke all on function public.save_store_status(jsonb) from public,anon,authenticated;
 grant execute on function public.save_store_status(jsonb) to service_role;
+-- Check the verified JWT's own session, not a later login on a different device.
+create function public.recent_ios_session(subject_id uuid, login_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from auth.sessions s where s.id = login_id
+    and s.user_id = subject_id and s.created_at > now() - interval '5 minutes'
+    and (s.not_after is null or s.not_after > now()));
+$$;
+revoke all on function public.recent_ios_session(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.recent_ios_session(uuid,uuid) to service_role;
 commit;

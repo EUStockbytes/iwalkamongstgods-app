@@ -58,6 +58,11 @@ module.exports=async function handler(req,res) {
       if(process.env.IWAG_DELETE_ENABLED!=='true') return res.status(503).end();
       const age=Date.now()-Date.parse(user.last_sign_in_at);
       if(body.confirm!==user.id || !(age>=0 && age<300000)) return res.status(403).end();
+      // getUser(token) has already authenticated this exact token.
+      const login=JSON.parse(Buffer.from(token.split('.')[1],'base64url')).session_id;
+      if(!login) return res.status(403).end();
+      const recent=await db.rpc('recent_ios_session',{subject_id:user.id,login_id:login});
+      if(recent.error || recent.data!==true) return res.status(403).end();
       const identity=user.identities?.find(i=>i.provider==='apple');
       if(identity) await revokeApple(identity,body.appleCode);
       const logout=await db.auth.admin.signOut(token,'global');

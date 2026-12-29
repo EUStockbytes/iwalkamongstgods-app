@@ -8,7 +8,7 @@ import Security
 final class Identity: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresentationContextProviding, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     let identifier = "Identity"
     let jsName = "Identity"
-    let pluginMethods = ["get","set","remove","getStatus","setEnabled","google","apple","confirm","textScale"].map {
+    let pluginMethods: [CAPPluginMethod] = ["get","set","remove","getStatus","setEnabled","google","apple","confirm","textScale"].compactMap {
         CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
     }
     private var web: ASWebAuthenticationSession?
@@ -68,7 +68,7 @@ final class Identity: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresentati
     @objc func google(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             guard self.web == nil, let raw = call.getString("url"), let url = URL(string:raw),
-                  url.scheme == "https", url.host == "nqdbnepxzzgagiebvesm.supabase.co", url.path == "/auth/v1/authorize" else { return call.reject("Invalid sign-in request.") }
+                  url.scheme == "https", url.host == Origins.current.supabase, url.path == "/auth/v1/authorize" else { return call.reject("Invalid sign-in request.") }
             let session = ASWebAuthenticationSession(url:url, callbackURLScheme:"com.iwalkamongstgods.app") { url, _ in
                 self.web = nil
                 guard let url, url.scheme == "com.iwalkamongstgods.app", url.host == "auth", url.path == "/callback",
@@ -106,4 +106,17 @@ final class Identity: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresentati
         pending = nil
         nonce = ""
     }
+}
+
+struct Origins: Decodable {
+    let host: String
+    let supabase: String
+    static let current: Origins = {
+        guard let file = Bundle.main.url(forResource:"staging",withExtension:"json",subdirectory:"public"),
+              let data = try? Data(contentsOf:file),
+              let test = try? JSONDecoder().decode(Origins.self,from:data) else {
+            return Origins(host:"app.iwalkamongstgods.com",supabase:"nqdbnepxzzgagiebvesm.supabase.co")
+        }
+        return test
+    }()
 }

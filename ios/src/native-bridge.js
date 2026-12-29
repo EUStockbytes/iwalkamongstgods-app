@@ -49,7 +49,10 @@
   class Player extends EventTarget {
     constructor(url='') { super(); this.src=url; this.paused=true; this.loop=false }
     get src() { return this.url }
-    set src(value) { this.url=absolute(value); this.duration=0; this.position=0; this.id=null }
+    set src(value) {
+      if(active===this && this.id) { audio.stop(); active=null }
+      this.url=absolute(value); this.duration=0; this.position=0; this.id=null; this.paused=true;
+    }
     get currentTime() { return this.position }
     set currentTime(position) {
       this.position=position;
@@ -107,6 +110,10 @@
     item.duration=s.duration;
     item.paused=!s.playing;
     if(loaded) item.dispatchEvent(new Event('loadedmetadata'));
+    if(item===affAudio) {
+      affPlaying=s.playing;
+      document.getElementById('affPlayBtn').textContent=s.playing?'❚❚':'▶';
+    }
     if(item===natureAudio) {
       natureRemaining=Math.ceil(s.remaining);
       if(natureActiveButton) natureActiveButton.textContent=s.playing?'⏸ Pause':'▶ Play';
@@ -133,6 +140,8 @@
       } catch {}
     }
     item.paused=true;
+    if(item===medAudio) { pauseMed(); showToast('Meditation audio interrupted. Tap play to retry.') }
+    if(item===affAudio) { affPlaying=false; document.getElementById('affPlayBtn').textContent='▶'; showToast('Affirmation unavailable. Tap play to retry.') }
     item.dispatchEvent(new Event('error'));
   });
 })();

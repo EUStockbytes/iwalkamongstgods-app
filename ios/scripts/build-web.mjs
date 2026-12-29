@@ -97,23 +97,7 @@ let musicAlbums = [];`
       'async function loadProtectedNatureAudio(url, isCurrent) {',
       "async function loadProtectedNatureAudio(url, isCurrent) {\n  if (window.IWAG_IOS?.nativePlayback) return url;"
     );
-    html = html.replace(
-      "async function playNatureSession(name, subtitle, src, btn) {",
-      "async function playNatureSession(name, subtitle, src, btn) {\n  window.IWAG_IOS?.setAudioMetadata(name, 'Nature Sounds');"
-    );
-    html = html.replace(
-      'async function mPlayCurrent() {',
-      "async function mPlayCurrent() {\n  const nativeTrack = tracks[mCur];\n  if (nativeTrack) window.IWAG_IOS?.setAudioMetadata(nativeTrack.title, nativeTrack.artist || 'IWAG Music');"
-    );
   }
-  html = html.replace(
-    `if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(e => console.warn('SW:', e));
-  });
-}`,
-    '// Service workers are intentionally disabled inside the packaged iOS application.'
-  );
   html = html.replace('</body>', '<script src="ios-shell.js"></script>\n</body>');
   return html;
 }
@@ -123,7 +107,7 @@ for (const name of ['index.html', 'login.html']) {
   await writeFile(path.join(output, name), mobile(name,transformHtml(name, html.replaceAll('\r\n','\n'))), 'utf8');
 }
 
-for (const name of ['config.js', 'manifest.json']) {
+for (const name of ['manifest.json']) {
   await cp(path.join(production, name), path.join(output, name));
 }
 await cp(path.join(production, 'icons'), path.join(output, 'icons'), { recursive: true });
@@ -131,4 +115,21 @@ for (const name of ['native-bridge.js', 'ios-shell.js', 'ios-shell.css']) {
   await cp(path.join(source, name), path.join(output, name));
 }
 
+// Use a complete isolated environment or the original public IWAG configuration.
+const {IWAG_STAGING_ORIGIN: web, IWAG_STAGING_REF: ref, IWAG_STAGING_PUBLISHABLE: key} = process.env;
+if (web || ref || key) {
+  if (!/^https:\/\/[a-z0-9-]+\.iwalkamongstgods\.com$/.test(web) ||
+      web === 'https://app.iwalkamongstgods.com' || !/^[a-z0-9]{20}$/.test(ref) ||
+      ref === 'nqdbnepxzzgagiebvesm' || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key))
+    throw Error('Invalid isolated test configuration');
+  for(const name of ['index.html','login.html','native-bridge.js']) {
+    const file=path.join(output,name);
+    const content=(await readFile(file,'utf8'))
+      .replaceAll('https://app.iwalkamongstgods.com',web)
+      .replaceAll('nqdbnepxzzgagiebvesm',ref)
+      .replaceAll(/sb_publishable_[A-Za-z0-9_-]+/g,key);
+    await writeFile(file,content);
+  }
+  await writeFile(path.join(output,'staging.json'),JSON.stringify({host:new URL(web).hostname,supabase:ref+'.supabase.co'}));
+}
 console.log(`Built packaged IWAG web assets at ${output}`);

@@ -6,7 +6,7 @@ import Capacitor
 final class AudioEngine: CAPPlugin, CAPBridgedPlugin {
     let identifier = "AudioEngine"
     let jsName = "NativeAudio"
-    let pluginMethods = ["prepare","play","pause","seek","stop"].map {
+    let pluginMethods: [CAPPluginMethod] = ["prepare","play","pause","seek","stop"].compactMap {
         CAPPluginMethod(name:$0,returnType:CAPPluginReturnPromise)
     }
     private let player = AVQueuePlayer()
@@ -46,7 +46,7 @@ final class AudioEngine: CAPPlugin, CAPBridgedPlugin {
 
     private func allowed(_ raw: String?) -> URL? {
         guard let raw, let url = URL(string:raw), url.scheme == "https",
-              ["app.iwalkamongstgods.com","nqdbnepxzzgagiebvesm.supabase.co"].contains(url.host ?? ""),
+              [Origins.current.host,Origins.current.supabase].contains(url.host ?? ""),
               url.user == nil, url.password == nil, url.port == nil else { return nil }
         return url
     }

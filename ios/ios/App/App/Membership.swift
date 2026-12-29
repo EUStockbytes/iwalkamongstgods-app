@@ -5,7 +5,7 @@ import StoreKit
 final class Membership: CAPPlugin, CAPBridgedPlugin {
     let identifier = "Membership"
     let jsName = "Membership"
-    let pluginMethods = ["products","buy","restore","pending","finish","manage"].map {
+    let pluginMethods: [CAPPluginMethod] = ["products","buy","restore","pending","finish","manage"].compactMap {
         CAPPluginMethod(name:$0,returnType:CAPPluginReturnPromise)
     }
     private let ids = ["com.iwalkamongstgods.app.monthly","com.iwalkamongstgods.app.annual"]

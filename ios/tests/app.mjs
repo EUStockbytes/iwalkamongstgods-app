@@ -72,3 +72,34 @@ for(const minutes of [10,20,30]) test('Nature '+minutes+' minutes, pause and com
   handlers.audioState({id,remaining:0,ended:true});
   assert.equal(w.eval('natureRemaining'),0);
 });
+test('Music order uses existing IDs and future albums remain available',async t=>{
+  const {w}=await launch(t);
+  const album={title:'Still I Rise',tracks:[{id:'home',title:'Home',access_level:'premium'},{id:'rise',title:'Still I Rise',access_level:'free'}]};
+  const future={title:'Next',tracks:[],coming_soon:true};
+  w.fetch=async()=>({ok:true,json:async()=>({albums:[album,future]})});
+  await w.loadMusicCatalog();
+  assert.equal(w.eval('tracks[0].id'),'rise');
+  assert.equal(w.eval('musicCanPlay(tracks[1])'),false);
+  assert.equal(w.eval('musicAlbums[1].title'),'Next');
+  assert.equal(w.eval('musicAlbums.at(-1).title'),'Healing Frequencies');
+});
+test('Music failure requests fresh authorization and restores the position only once',async t=>{
+  const {w,handlers,calls}=await launch(t);
+  let renewals=0;
+  w.requestMusicPlaybackUrl=async()=>{renewals++;return 'https://app.iwalkamongstgods.com/api/music-playback'};
+  await w.eval("tracks=[{title:'Still I Rise',access_level:'free',id:'rise'}];mLoadedTrackId='rise';mAudio.src='/api/music-playback';mAudio.play()");
+  handlers.audioState({id:calls.at(-1).id,position:23,duration:90,playing:true});
+  await handlers.audioError({id:calls.at(-1).id});
+  assert.equal(renewals,1);
+  assert.equal(w.eval('mAudio.currentTime'),23);
+  await handlers.audioError({id:calls.at(-1).id});
+  assert.equal(renewals,1);
+  assert.equal(w.eval('mLoadedTrackId'),null);
+});
+test('OAuth rejects cancelled authentication without linking by email',async t=>{
+  const {w,d}=await launch(t,'login.html');
+  w.Capacitor.Plugins.Identity.apple=async()=>{throw Error('cancelled')};
+  await w.signInWithApple();
+  assert.match(d.querySelector('#msgBox').textContent,/could not be completed/);
+  assert.equal(w.location.pathname,'/login.html');
+});

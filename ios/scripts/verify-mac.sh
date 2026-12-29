@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ "$(uname)" == Darwin ]]
 xcodebuild -version
+if [[ "${1:-all}" != simulator ]]; then
 npm ci --ignore-scripts --prefix ../iwag-production
 npm ci --ignore-scripts
 npm test
@@ -11,6 +12,11 @@ cd ios/App
 plutil -lint App/Info.plist App/App.entitlements App/PrivacyInfo.xcprivacy
 args=(-project App.xcodeproj -scheme App -derivedDataPath "$PWD/build" CODE_SIGNING_ALLOWED=NO)
 xcodebuild "${args[@]}" -destination 'generic/platform=iOS' -configuration Release build
+if [[ "${1:-all}" == device ]]; then exit 0; fi
+else
+  cd ios/App
+  args=(-project App.xcodeproj -scheme App -derivedDataPath "$PWD/build" CODE_SIGNING_ALLOWED=NO)
+fi
 xcodebuild "${args[@]}" -destination 'generic/platform=iOS Simulator' -configuration Debug build
 runtime=$(xcrun simctl list runtimes available -j | node -e "let runtimes=JSON.parse(require('fs').readFileSync(0)).runtimes.filter(x=>x.identifier.includes('.iOS-'));console.log(runtimes.at(-1).identifier)")
 model=$(xcrun simctl list devicetypes -j | node -e "let devices=JSON.parse(require('fs').readFileSync(0)).devicetypes.filter(x=>/iPhone.*Pro Max/.test(x.name)); console.log((devices.find(x=>x.name==='iPhone 17 Pro Max')||devices.at(-1)).identifier)")

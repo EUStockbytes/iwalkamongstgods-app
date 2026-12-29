@@ -52,10 +52,15 @@ test('Only known private media paths can be signed',()=>{
 test('Postgres migration, idempotency, stale updates, ownership, RLS and cascading deletion',async t=>{
   const db=new PGlite();
   t.after(()=>db.close());
-  await db.exec("create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key);create table public.profiles(id uuid primary key,plan text);alter table public.profiles enable row level security;");
+  await db.exec("create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.sessions(id uuid, user_id uuid, created_at timestamptz, not_after timestamptz);create table auth.users(id uuid primary key);create table public.profiles(id uuid primary key,plan text);alter table public.profiles enable row level security;");
   await db.exec(readFileSync('../iwag-production/sql/ios-subscriptions.sql','utf8'));
   await db.query('insert into auth.users values ($1),($2)',[owner,other]);
   assert.equal((await db.query("select has_column_privilege('authenticated','public.profiles','plan','update') as allowed")).rows[0].allowed,false);
+  await db.query("insert into auth.sessions values ($1,$2,now(),null),($2,$2,now()-interval '10 minutes',null)",[other,owner]);
+  const recent=async(user,id)=>(await db.query("select public.recent_ios_session($1,$2) as ok",[user,id])).rows[0].ok;
+  assert.equal(await recent(owner,other),true);
+  assert.equal(await recent(other,other),false);
+  assert.equal(await recent(owner,owner),false);
   const save=row=>db.query('select public.save_store_status($1::jsonb)',[JSON.stringify(row)]);
   const active=snap(1);
   await db.exec('set role service_role');
