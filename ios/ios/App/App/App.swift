@@ -74,6 +74,9 @@ final class PortalController: CAPBridgeViewController {
                   if (!window.Capacitor.Plugins.Membership) return 'membership';
                   if (!document.querySelector('#iwag-ios-nav')) return 'nav';
                   if (!document.querySelector('#appLoading.hidden')) return 'auth';
+                  if (document.getElementById('journalLoggedIn')?.style.display !== 'none' ||
+                      !document.querySelector('.nature-access-badge')) return 'guest-ui';
+                  if (!window.sessionReady) return window.sessionFailure || 'session';
                   if ('\(page)' === 'music' && !document.querySelector('.ttrack')) return 'catalogue';
                   document.documentElement.style.scrollBehavior='auto';
                   panel.scrollIntoView({behavior:'instant',block:'start'});
@@ -82,7 +85,7 @@ final class PortalController: CAPBridgeViewController {
                 """
             self.webView?.evaluateJavaScript(script) { result, error in
                 guard result as? String == "ready", let view = self.webView, view.window != nil else {
-                    let reasons = ["loading","missing-section","scripts","not-guest","identity","audio","membership","nav","auth","catalogue"]
+                    let reasons = ["loading","missing-section","scripts","not-guest","identity","audio","membership","nav","auth","catalogue","guest-ui","session","storage","auth-error"]
                     let status = (result as? String).flatMap { reasons.contains($0) ? $0 : nil } ?? (error == nil ? "window" : "javascript")
                     mark(status+"-"+page)
                     self.capture(page,attempts:attempts-1)

@@ -107,7 +107,8 @@ body > section:not(.hero):not(#iwag-account-sheet) { content-visibility: auto; c
   nav:not(#iwag-ios-nav) .nav-plan { font-size: 8px !important; letter-spacing: 1px !important; padding: 4px 7px !important; }
   .dash-bar { margin-top: 58px !important; padding: 12px 16px !important; }
   .dash-bar-inner { gap: 8px !important; }
-  .dash-stats { display: none !important; }
+  .dash-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; flex-basis:100% }
+  .dstat-label {font-size:11px;letter-spacing:1px}
   .dash-welcome { font-size: 10px !important; letter-spacing: 1px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hero { min-height: auto !important; padding: 74px 20px 60px !important; }
   .hero-title { font-size: clamp(36px, 13vw, 56px) !important; }
@@ -142,7 +143,33 @@ body > section:not(.hero):not(#iwag-account-sheet) { content-visibility: auto; c
   #iwag-more-sheet.open, #iwag-account-sheet.open { transform:translate(-50%, 0); }
 }
 
-nav:not(#iwag-ios-nav) {top:var(--iwag-safe-top)!important}
+html:root {--text-dim:#c3b49b;--text-muted:#b2a791;--gold:#e5c373}
+nav:not(#iwag-ios-nav) {
+  top:0!important;height:calc(58px + var(--iwag-safe-top))!important;
+  padding:calc(7px + var(--iwag-safe-top)) 18px 7px!important;
+  background:#020408!important;border-bottom:1px solid #443924
+}
+nav:not(#iwag-ios-nav) .logo {font-size:16px!important}
+nav:not(#iwag-ios-nav) .nav-toggle {width:48px;min-height:44px}
+nav:not(#iwag-ios-nav) .nav-plan {display:inline-flex;align-items:center;min-height:44px;font-size:12px!important}
+#iwag-ios-nav {background:#020408;bottom:0}
+#iwag-ios-nav button {font:500 12px/1.2 -apple-system,sans-serif;letter-spacing:0;text-transform:none;color:#c3b49b}
+#iwag-ios-nav button.active {color:#ffe3a2}
+#iwag-ios-nav button span {font-size:21px}
+#oracle,#meditation,#music,#affirmations,#nature,#journal,#about-creator,#nde-research,#final-reflection,#privacy-policy {padding-top:48px!important}
+.s-desc,.hero-desc {color:var(--text-dim);font-size:19px;line-height:1.55}
+.nature-clean-card h3 {min-height:34px;margin-bottom:8px}
+.nature-clean-card p {font:400 16px/1.55 -apple-system,sans-serif;text-align:left}
+.nature-clean-card .nature-duration,.nature-clean-card .nature-listen,.album-tab {font:500 14px/1.3 -apple-system,sans-serif;letter-spacing:.3px;text-transform:none}
+.nature-clean-card .nature-duration {flex:1}
+.nature-clean-card .nature-listen {width:100%;margin-top:8px}
+.nature-clean-card .nature-status {font-size:15px}
+.nature-clean-card .nature-access-badge {font:600 11px/1.3 -apple-system,sans-serif!important;letter-spacing:.3px!important}
+.ai-box {padding:36px 22px}
+.ai-box:before,.ai-box:after {font-size:15px}
+.ai-box:before {top:12px;left:12px}
+input,select,textarea {font-size:16px!important}
+
 .social-btn.apple {background:white;color:black;font:600 17px -apple-system,sans-serif;margin:8px 0}
 #iwag-account-sheet button[hidden] {display:none!important}
 #iwag-account-sheet a {color:#ebc87a}

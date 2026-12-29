@@ -41,6 +41,9 @@ test('Both sign-in methods, recovery and Keychain-only storage',async t=>{
 });
 test('Hamburger, More, account, guest access and catalogue outage',async t=>{
   const {d,w,calls}=await launch(t);
+  assert.ok(w.sessionReady);
+  assert.equal(d.querySelector('#journalLoggedIn').style.display,'none');
+  assert.equal(d.querySelector('.nature-access-badge').textContent,'Free');
   const click=q=>d.querySelector(q).click();
   click('.nav-toggle');
   assert.ok(d.querySelector('#iwag-more-sheet.open'));

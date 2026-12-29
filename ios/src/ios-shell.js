@@ -109,6 +109,7 @@
     candidates.forEach(([id, icon, label], index) => {
       const button = document.createElement('button');
       button.type = 'button';
+      button.dataset.section = id;
       button.setAttribute('aria-label', label);
       button.innerHTML = `<span aria-hidden="true">${icon}</span><small>${label}</small>`;
       button.addEventListener('click', () => {
@@ -121,6 +122,29 @@
       if (index === 0) button.classList.add('active');
       nav.appendChild(button);
     });
+
+    let pendingFrame = false;
+    const visibleSections = [...document.querySelectorAll('body > section[id]')];
+    const followScroll = () => {
+      if(pendingFrame) return;
+      pendingFrame = true;
+      requestAnimationFrame(() => {
+        pendingFrame = false;
+        const section = visibleSections.slice().reverse().find(el=>el.getBoundingClientRect().top <= innerHeight * 0.38);
+        const id = section?.id || 'hero';
+        const destination = candidates.some(([key])=>key===id) ? id : 'more';
+        for(const button of nav.querySelectorAll('button')) {
+          const selected = button.dataset.section === destination;
+          button.classList.toggle('active',selected);
+          if(selected) button.setAttribute('aria-current','location');
+          else button.removeAttribute('aria-current');
+        }
+      });
+    };
+    if(window.requestAnimationFrame) {
+      window.addEventListener('scroll',followScroll,{passive:true});
+      followScroll();
+    }
 
     function updateBiometricControls(status) {
       const controls = [sheet.querySelector('#iwag-biometric-toggle'), account.querySelector('#iwag-account-biometric')].filter(Boolean);
