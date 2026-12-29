@@ -47,35 +47,56 @@ final class PortalController: CAPBridgeViewController {
         #if DEBUG && targetEnvironment(simulator)
         if let page = ProcessInfo.processInfo.environment["IWAG_CAPTURE"],
            ["hero","oracle","meditation","music","affirmations","nature","journal"].contains(page) {
-            capture(page, attempts: 40)
+            capture(page, attempts: 180)
         }
         #endif
     }
 
     #if DEBUG && targetEnvironment(simulator)
     private func capture(_ page: String, attempts: Int) {
-        guard attempts > 0 else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now()+0.5) {
+        let pages = ["hero","oracle","meditation","music","affirmations","nature","journal"]
+        let folder = FileManager.default.urls(for:.cachesDirectory,in:.userDomainMask)[0]
+        func mark(_ state: String) {
+            try? Data(state.utf8).write(to:folder.appendingPathComponent("iwag-ready"),options:.atomic)
+        }
+        guard attempts > 0 else { mark("timeout"); return }
+        if attempts == 180 { mark("starting-"+page) }
+        DispatchQueue.main.asyncAfter(deadline:.now()+1) {
             let script = """
                 (() => {
+                  if (!document.body) return 'loading';
                   const panel = document.getElementById('\(page)');
-                  if (!panel || !document.querySelector('#appLoading.hidden') ||
-                      !document.querySelector('#iwag-ios-nav') || currentUser ||
-                      !window.Capacitor.Plugins.NativeAudio ||
-                      !window.Capacitor.Plugins.Identity ||
-                      !window.Capacitor.Plugins.Membership) return false;
-                  if ('\(page)' === 'music' && !document.querySelector('.ttrack')) return false;
+                  if (!panel) return 'missing-section';
+                  if (typeof currentUser === 'undefined') return 'scripts';
+                  if (currentUser) return 'not-guest';
+                  if (!window.Capacitor?.Plugins?.Identity) return 'identity';
+                  if (!window.Capacitor.Plugins.NativeAudio) return 'audio';
+                  if (!window.Capacitor.Plugins.Membership) return 'membership';
+                  if (!document.querySelector('#iwag-ios-nav')) return 'nav';
+                  if (!document.querySelector('#appLoading.hidden')) return 'auth';
+                  if ('\(page)' === 'music' && !document.querySelector('.ttrack')) return 'catalogue';
+                  document.documentElement.style.scrollBehavior='auto';
                   panel.scrollIntoView({behavior:'instant',block:'start'});
-                  return true;
+                  return 'ready';
                 })()
                 """
-            self.webView?.evaluateJavaScript(script) { result, _ in
-                guard result as? Bool == true else {
+            self.webView?.evaluateJavaScript(script) { result, error in
+                guard result as? String == "ready", let view = self.webView, view.window != nil else {
+                    let reasons = ["loading","missing-section","scripts","not-guest","identity","audio","membership","nav","auth","catalogue"]
+                    let status = (result as? String).flatMap { reasons.contains($0) ? $0 : nil } ?? (error == nil ? "window" : "javascript")
+                    mark(status+"-"+page)
                     self.capture(page,attempts:attempts-1)
                     return
                 }
-                let folder = FileManager.default.urls(for:.cachesDirectory,in:.userDomainMask)[0]
-                try? Data(page.utf8).write(to:folder.appendingPathComponent("iwag-ready"))
+                DispatchQueue.main.asyncAfter(deadline:.now()+3) {
+                    view.takeSnapshot(with:nil) { image, _ in
+                        guard let data = image?.pngData(), let index = pages.firstIndex(of:page) else { mark("snapshot-failed"); return }
+                        do { try data.write(to:folder.appendingPathComponent(page+".png"),options:.atomic) }
+                        catch { mark("write-failed"); return }
+                        if index+1 == pages.count { mark("complete") }
+                        else { self.capture(pages[index+1],attempts:180) }
+                    }
+                }
             }
         }
     }

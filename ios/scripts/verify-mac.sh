@@ -27,13 +27,19 @@ app=com.iwalkamongstgods.app
 xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/App.app
 marker="$(xcrun simctl get_app_container "$device" "$app" data)/Library/Caches/iwag-ready"
 mkdir -p build/guest
+SIMCTL_CHILD_IWAG_CAPTURE=hero xcrun simctl launch "$device" "$app"
+last=waiting
+for attempt in {1..120}; do
+  state=$(cat "$marker" 2>/dev/null || echo waiting)
+  if [[ "$state" != "$last" ]]; then echo "Guest check $state"; last="$state"; fi
+  case "$state" in
+    complete) break ;;
+    timeout|*-failed|not-guest*) exit 1 ;;
+  esac
+  sleep 3
+done
+[[ "$state" == complete ]] || { echo "Guest check timed out at $state"; exit 1; }
 for page in hero oracle meditation music affirmations nature journal; do
-  SIMCTL_CHILD_IWAG_CAPTURE="$page" xcrun simctl launch --terminate-running-process "$device" "$app"
-  for attempt in {1..45}; do
-    if [[ -f "$marker" && "$(cat "$marker")" == "$page" ]]; then break; fi
-    sleep 1
-  done
-  [[ -f "$marker" && "$(cat "$marker")" == "$page" ]] || { echo "Guest screen failed: $page"; exit 1; }
-  sleep 2
-  xcrun simctl io "$device" screenshot "build/guest/$page.png"
+  cp "$(dirname "$marker")/$page.png" "build/guest/$page.png"
+  sips -g pixelWidth -g pixelHeight "build/guest/$page.png"
 done
