@@ -151,3 +151,8 @@ nav:not(#iwag-ios-nav) {top:var(--iwag-safe-top)!important}
 #iwag-account-sheet button:disabled {opacity:.55}
 #iwag-more-sheet,#iwag-account-sheet {overscroll-behavior:contain}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+#iwag-more-sheet {max-height:calc(100dvh - 116px - var(--iwag-safe-top) - var(--iwag-safe-bottom));overflow-y:auto}
+#iwag-account-sheet #store button {display:block;width:100%;padding:14px 10px;margin:8px 0;background:#17160e;border:1px solid #c9a84c;border-radius:12px;font:600 16px/1.4 -apple-system,sans-serif}
+#iwag-account-sheet #privacy {color:#ebc87a;background:none;border:0;text-decoration:underline}
+#iwag-account-sheet .iwag-account-note {font-size:15px;line-height:1.55}

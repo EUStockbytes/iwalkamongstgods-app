@@ -9,7 +9,7 @@ permissions:
 jobs:
   iphone:
     if: github.repository == 'EUStockbytes/iwalkamongstgods-app' && github.event.repository.private == false
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
@@ -29,3 +29,10 @@ jobs:
           node-version: '26'
       - name: Build and verify iPhone application
         run: bash ios/scripts/verify-mac.sh
+      - name: Save guest simulator screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: IWAG-guest
+          path: ios/ios/App/build/guest/*.png
+          retention-days: 1
+          if-no-files-found: error

@@ -1,5 +1,6 @@
 import SwiftUI
 import Capacitor
+import WebKit
 import LocalAuthentication
 
 @main
@@ -43,7 +44,42 @@ final class PortalController: CAPBridgeViewController {
         bridge?.registerPluginInstance(AudioEngine())
         bridge?.registerPluginInstance(Membership())
         webView?.allowsBackForwardNavigationGestures = false
+        #if DEBUG && targetEnvironment(simulator)
+        if let page = ProcessInfo.processInfo.environment["IWAG_CAPTURE"],
+           ["hero","oracle","meditation","music","affirmations","nature","journal"].contains(page) {
+            capture(page, attempts: 40)
+        }
+        #endif
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    private func capture(_ page: String, attempts: Int) {
+        guard attempts > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now()+0.5) {
+            let script = """
+                (() => {
+                  const panel = document.getElementById('\(page)');
+                  if (!panel || !document.querySelector('#appLoading.hidden') ||
+                      !document.querySelector('#iwag-ios-nav') || currentUser ||
+                      !window.Capacitor.Plugins.NativeAudio ||
+                      !window.Capacitor.Plugins.Identity ||
+                      !window.Capacitor.Plugins.Membership) return false;
+                  if ('\(page)' === 'music' && !document.querySelector('.ttrack')) return false;
+                  panel.scrollIntoView({behavior:'instant',block:'start'});
+                  return true;
+                })()
+                """
+            self.webView?.evaluateJavaScript(script) { result, _ in
+                guard result as? Bool == true else {
+                    self.capture(page,attempts:attempts-1)
+                    return
+                }
+                let folder = FileManager.default.urls(for:.cachesDirectory,in:.userDomainMask)[0]
+                try? Data(page.utf8).write(to:folder.appendingPathComponent("iwag-ready"))
+            }
+        }
+    }
+    #endif
 }
 
 @MainActor final class DeviceGate: ObservableObject {

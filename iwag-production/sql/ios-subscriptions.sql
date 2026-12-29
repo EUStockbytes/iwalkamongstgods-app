@@ -1,5 +1,11 @@
 -- Review and test in isolated staging. Do not apply automatically.
 begin;
+-- Dashboard counters only, no new privileges on membership or billing columns.
+alter table public.profiles
+  add column if not exists total_meditations integer not null default 0,
+  add column if not exists total_minutes integer not null default 0,
+  add column if not exists affirmations_generated integer not null default 0;
+grant update(total_meditations,total_minutes,affirmations_generated) on public.profiles to authenticated;
 create table public.store_subscriptions (
   channel text not null check (channel in ('apple','google')),
   environment text not null check (environment in ('Sandbox','Production')),

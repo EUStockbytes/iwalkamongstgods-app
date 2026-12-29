@@ -7,6 +7,23 @@ export function mobile(name, html) {
     .replace('options: { data: { full_name: name } }',"options: { emailRedirectTo:'https://app.iwalkamongstgods.com/login.html', data: { full_name: name } }");
   if(name !== 'index.html') return html;
   return html
+    .replace("currentProfile?.full_name", "currentProfile?.display_name || currentProfile?.full_name")
+    .replace(/  const meta = window\._lastAffMeta[\s\S]*?prependJournalEntry\(entry\);/, `  const prompt = 'Divine Oracle Message';
+  const content = window._lastAffs[0];
+  const {data,error} = await sb.from('journal_entries').insert({user_id:currentUser.id,prompt,content}).select().single();
+  if(error) return showToast('Could not save your reading. Please try again.');
+  prependJournalEntry({id:data.id,date:data.created_at,q:prompt,text:content});
+  journalOffset++;
+  document.getElementById('dStatJournal').textContent=Number(document.getElementById('dStatJournal').textContent)+1;
+  showToast('Reading saved to your journal');`)
+    .replace(/    await sb.from\('meditation_sessions'\).*;/,"    if (saveError) return showToast('Your session ended but the statistics could not be saved.');")
+    .replace("await sb.from('profiles').update({ total_meditations:", "const {error:saveError}=await sb.from('profiles').update({ total_meditations:")
+    .replaceAll("affirmations_generated || 0) + 5","affirmations_generated || 0) + 1")
+    .replace(/async function pollForMembershipActivation[\s\S]*?\n\}/,'')
+    .replace(/  if \(session && checkoutActivationPending\) \{[\s\S]*?\n  \}/,'')
+    .replace("medAudio.play().catch(() => {","medAudio.play().catch(() => { pauseMed();")
+    .replaceAll('silent timer continues.', 'please try again.')
+    .replace("affAudio.play().catch(()=>showToast('Tap again to play ✦'));","affAudio.play().catch(()=>{affPlaying=false;document.getElementById('affPlayBtn').textContent='▶';showToast('Audio unavailable. Please try again.');});")
     .replace(/<section id="pricing">[\s\S]*?<\/section>/,'')
     .replace(/<li><a data-checkout-plan=.*?<\/li>/g,'')
     .replace(/<li>.*?href="https:\/\/(?:www\.)?(?:amazon|iwalkamongstgods)\.com\/.*?<\/li>/g,'')
@@ -21,7 +38,7 @@ export function mobile(name, html) {
     .replace('sb.auth.onAuthStateChange(async (event, session) => {', 'sb.auth.onAuthStateChange((event, session) => setTimeout(async () => {')
     .replace('await refreshNatureAccess();\n  });','await refreshNatureAccess();\n  },0));')
     .replace('initAuth();', "initAuth().catch(()=>{hideLoader();showToast('Unable to connect. Please try again.')});")
-    .replace('const { error } = await sb.auth.signOut();\n  if (error) throw error;', "try { await sb.auth.signOut({scope:'local'}) } finally { await Capacitor.Plugins.Identity.remove({key:'sb-nqdbnepxzzgagiebvesm-auth-token'}) }")
+    .replace('const { error } = await sb.auth.signOut();\n  if (error) throw error;', "try { await sb.auth.signOut({scope:'local'}) } catch {} finally { await Capacitor.Plugins.Identity.remove({key:'sb-nqdbnepxzzgagiebvesm-auth-token'}) }")
     .replace("window.location.href = 'login.html';","location.replace('login.html');")
     .replace(/.*setAudioMetadata.*\n/g,'')
     .replace('natureAudio = new Audio(playbackSrc);','natureAudio = new Audio(playbackSrc); natureAudio.name=name;')

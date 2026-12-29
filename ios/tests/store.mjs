@@ -52,9 +52,10 @@ test('Only known private media paths can be signed',()=>{
 test('Postgres migration, idempotency, stale updates, ownership, RLS and cascading deletion',async t=>{
   const db=new PGlite();
   t.after(()=>db.close());
-  await db.exec("create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key);");
+  await db.exec("create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key);create table public.profiles(id uuid primary key,plan text);alter table public.profiles enable row level security;");
   await db.exec(readFileSync('../iwag-production/sql/ios-subscriptions.sql','utf8'));
   await db.query('insert into auth.users values ($1),($2)',[owner,other]);
+  assert.equal((await db.query("select has_column_privilege('authenticated','public.profiles','plan','update') as allowed")).rows[0].allowed,false);
   const save=row=>db.query('select public.save_store_status($1::jsonb)',[JSON.stringify(row)]);
   const active=snap(1);
   await db.exec('set role service_role');
